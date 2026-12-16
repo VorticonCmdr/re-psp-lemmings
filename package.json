@@ -7,7 +7,10 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test",
-    "check": "node check.mjs"
+    "check": "node check.mjs",
+    "setup:share": "node scripts/build-share.mjs",
+    "audit": "node scripts/audit.mjs",
+    "toolchain": "node scripts/toolchain.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.2",

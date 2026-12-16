@@ -1,6 +1,8 @@
 import { basename, extname } from 'node:path'
 import { openDisc } from './disc.js'
 import { archive, cursor, textures, textureImage, levelImage, miniature, meshes } from './images.js'
+import { recordIndex } from './records.js'
+import { discover } from './finds.js'
 import { clips } from './clips.js'
 import { sounds, effect, transcode } from './media.js'
 
@@ -75,6 +77,7 @@ export function catalog(path) {
       ...details,
     })
     handlers.push({ raw: f.read, ...actions })
+    return list[id]
   }
   const all = [...files.values()]
   const text = files.get('Common/AllLevels.txt').read().toString('latin1')
@@ -159,6 +162,7 @@ export function catalog(path) {
             height: t.h,
             source: t.source,
             size: t.raw.length,
+            recordId: t.id,
             format: 'XImage',
             palette: true,
           },
@@ -195,6 +199,7 @@ export function catalog(path) {
           {
             name: pack + ' · ' + m.id,
             category: pack,
+            recordId: m.id,
             format: 'XInterleavedGeoSet',
             size: m.raw.length,
             vertices: m.vertices.length,
@@ -251,7 +256,16 @@ export function catalog(path) {
     }
     if (['XML', 'CFG', 'TXT', 'SFO', 'XOM', 'BDL', 'SBK'].includes(ext)) {
       const category = f.name.includes('Language/') ? 'Languages' : ext === 'BDL' ? 'Bundles' : 'Other'
-      add(f, 'Data', { name: basename(f.name), category }, { text: () => metadata(f) })
+      const previews = Object.fromEntries(
+        list.filter((x) => x.recordId && x.path === f.name).map((x) => [x.recordId, x.id]),
+      )
+      const indexed = ['XOM', 'BDL', 'SBK'].includes(ext)
+      add(
+        f,
+        'Data',
+        { name: basename(f.name), category, indexed, previews },
+        { text: () => metadata(f), ...(indexed ? recordIndex([f]) : {}) },
+      )
     }
   }
   for (const f of all) {
@@ -266,6 +280,7 @@ export function catalog(path) {
       },
     )
   }
+  discover({ files, info, list, add, language, metadata })
   return { info, list, handlers }
 }
 function hex(bytes, start) {

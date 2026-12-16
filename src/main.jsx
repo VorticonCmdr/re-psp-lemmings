@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Search,
+  Compass,
   Bookmark,
   Disc3,
   ChevronDown,
@@ -39,6 +40,7 @@ import { url, stamp, bytes, rank, groups, isAudio } from './util'
 
 const icons = {
   Levels: Layers3,
+  Finds: Compass,
   Graphics: Image,
   Clips: Clapperboard,
   Music: Music2,
@@ -77,7 +79,7 @@ function Save({ active, onClick }) {
     </button>
   )
 }
-function Card({ a, open, saved, toggle, playing, play }) {
+function Card({ finds, a, open, saved, toggle, playing, play }) {
   const level = a.group === 'Levels',
     movie = a.group === 'Movies',
     audio = isAudio(a)
@@ -103,6 +105,12 @@ function Card({ a, open, saved, toggle, playing, play }) {
           <button aria-label={(playing ? 'Pause ' : 'Play ') + a.name} className="play" onClick={play}>
             {playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
           </button>
+        ) : a.graph?.length ? (
+          <svg className="motionThumb" viewBox="0 0 220 70" aria-hidden="true">
+            {a.graph?.map((line, i) => (
+              <polyline key={i} points={line} opacity={1 - i * 0.23} />
+            ))}
+          </svg>
         ) : (
           <Icon />
         )}
@@ -132,18 +140,22 @@ function Card({ a, open, saved, toggle, playing, play }) {
             <span title={a.path}>{a.path}</span>
           ) : (
             <>
-              <span>{a.category || a.group}</span>
+              <span>{finds ? a.finding : a.category || a.group}</span>
               <i />
               <span>
-                {a.time
-                  ? stamp(a.time)
-                  : a.width
-                    ? a.width + ' × ' + a.height
-                    : a.vertices
-                      ? a.vertices + ' vertices'
-                      : a.frames
-                        ? a.frames + ' frames'
-                        : a.format}
+                {a.scene
+                  ? a.keys + ' keys'
+                  : a.regions
+                    ? a.regions.count + ' regions'
+                    : a.time
+                      ? stamp(a.time)
+                      : a.width
+                        ? a.width + ' × ' + a.height
+                        : a.vertices
+                          ? a.vertices + ' vertices'
+                          : a.frames
+                            ? a.frames + ' frames'
+                            : a.format}
               </span>
               <i />
               <span>{bytes(a.size)}</span>
@@ -156,7 +168,7 @@ function Card({ a, open, saved, toggle, playing, play }) {
   )
 }
 function App({ info, list }) {
-  const [group, setGroup] = useState('Levels'),
+  const [group, setGroup] = useState(location.hash === '#finds' ? 'Finds' : 'Levels'),
     [filter, setFilter] = useState(''),
     [theme, setTheme] = useState(''),
     [sort, setSort] = useState('')
@@ -180,20 +192,40 @@ function App({ info, list }) {
   const category = mixed ? 'Results' : group
   const levels = category === 'Levels'
   const counts = Object.groupBy(list, (x) => x.group)
+  counts.Finds = list.filter((x) => x.finding)
+  const finds = category === 'Finds'
   const filters = levels
     ? ['Fun', 'Tricky', 'Taxing', 'Mayhem', 'Team 17']
-    : [...new Set((mixed ? list : counts[group]).map((x) => (mixed ? x.group : x.category)).filter(Boolean))]
+    : [
+        ...new Set(
+          (mixed ? list : counts[group])
+            .map((x) => (mixed ? x.group : finds ? x.finding : x.category))
+            .filter(Boolean),
+        ),
+      ]
   const results = list.filter((a) => {
     if (bookmarks && !saved.has(a.id)) return false
-    if (!mixed && a.group !== group) return false
+    if (!mixed && (finds ? !a.finding : a.group !== group)) return false
     if (
       q &&
-      ![a.path, a.name, a.category, a.code, a.source, a.theme, a.format, a.rank && rank(a), a.group].some(
-        (v) => v?.toLowerCase().includes(q),
-      )
+      ![
+        a.path,
+        a.name,
+        a.finding,
+        a.note,
+        a.keywords,
+        a.category,
+        a.code,
+        a.source,
+        a.theme,
+        a.format,
+        a.rank && rank(a),
+        a.group,
+      ].some((v) => v?.toLowerCase().includes(q))
     )
       return false
-    if (filter && filter !== (mixed ? a.group : levels ? a.rank : a.category)) return false
+    if (filter && filter !== (mixed ? a.group : finds ? a.finding : levels ? a.rank : a.category))
+      return false
     return !theme || a.theme === theme
   })
   const compare = (a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })
@@ -217,6 +249,21 @@ function App({ info, list }) {
   function filtersRank(a) {
     return ['Fun', 'Tricky', 'Taxing', 'Mayhem', 'Team 17'].indexOf(a.rank)
   }
+  function findOrder(a) {
+    if (a.source?.endsWith('demo_splash.tga')) return -2
+    if (a.name === 'Game Sharing logo') return -1
+    return [
+      'Embedded graphics',
+      'Development names',
+      'Unlisted terrain',
+      'Reference gaps',
+      'Game Sharing',
+      'Sprite sheets',
+      'Font pages',
+      'Scene tracks',
+      'Effects and skills',
+    ].indexOf(a.finding)
+  }
   results.sort(
     {
       'Name A–Z': compare,
@@ -224,7 +271,7 @@ function App({ info, list }) {
       'Largest first': (a, b) => b.size - a.size,
       'Smallest first': (a, b) => a.size - b.size,
       Duration: (a, b) => b.time - a.time,
-    }[sort] || normal,
+    }[sort] || (finds ? (a, b) => findOrder(a) - findOrder(b) : normal),
   )
   const row = view === 'List' || ['Music', 'Sounds', 'Data', 'Files'].includes(category)
   function reset() {
@@ -235,6 +282,8 @@ function App({ info, list }) {
   }
   function change(g) {
     reset()
+    if (g === 'Finds' || location.hash === '#finds')
+      history.replaceState(null, '', location.pathname + location.search + (g === 'Finds' ? '#finds' : ''))
     setGroup(g)
     setQuery('')
     setBookmarks(false)
@@ -362,14 +411,17 @@ function App({ info, list }) {
           </div>
         ) : (
           <nav aria-label="Asset categories">
-            {groups.map((g) => {
+            {['Levels', 'Finds', ...groups.slice(1)].map((g) => {
               const Icon = icons[g]
               return (
                 <button
                   key={g}
                   className={group === g ? 'current' : ''}
                   aria-pressed={group === g}
-                  onClick={() => change(g)}
+                  onClick={(e) => {
+                    change(g)
+                    e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+                  }}
                 >
                   <Icon />
                   {g}
@@ -379,19 +431,35 @@ function App({ info, list }) {
             })}
           </nav>
         )}
+        {finds && (
+          <div className="findBanner">
+            <Compass />
+            <div>
+              <strong>Archive findings</strong>
+              <p>
+                {info.sharing
+                  ? 'Explore Game Sharing variants, unlisted files and newly decoded records.'
+                  : 'Run npm run setup:share and restart Vite to include Game Sharing.'}{' '}
+                Missing filename references suggest possible unused content. Runtime use is unverified.
+              </p>
+            </div>
+          </div>
+        )}
         <div className="bar">
           {filters.length > 0 && (
             <Select
               label={
-                levels
-                  ? 'All difficulties'
-                  : mixed
-                    ? 'All categories'
-                    : group === 'Files'
-                      ? 'All locations'
-                      : ['Graphics', 'Models', 'Clips'].includes(group)
-                        ? 'All collections'
-                        : 'All types'
+                finds
+                  ? 'All findings'
+                  : levels
+                    ? 'All difficulties'
+                    : mixed
+                      ? 'All categories'
+                      : group === 'Files'
+                        ? 'All locations'
+                        : ['Graphics', 'Models', 'Clips'].includes(group)
+                          ? 'All collections'
+                          : 'All types'
               }
               value={filter}
               onChange={setFilter}
@@ -446,6 +514,7 @@ function App({ info, list }) {
             <Card
               key={a.id}
               a={a}
+              finds={finds}
               open={() => inspect(a)}
               saved={saved.has(a.id)}
               toggle={() => toggle(a)}
@@ -513,6 +582,7 @@ function App({ info, list }) {
           <dl>
             {Object.entries({
               'Disc ID': info.serial,
+              'Game Sharing packages decoded': info.sharing,
               System: info.system,
               Size: bytes(info.size),
               'Disc files': counts.Files.filter((x) => x.category === 'Disc').length,

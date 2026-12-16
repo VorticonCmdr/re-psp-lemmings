@@ -25,7 +25,7 @@ function project({ clip, nodes, xy }, frame) {
     const coords = node.points.map(([x, y, z]) =>
       xy ? [tx + a * x + b * y, -ty - c * x - d * y] : [-tz - c * y - d * z, -ty - a * y - b * z],
     )
-    return { coords, uv: node.uv, tile }
+    return { index, coords, uv: node.uv, tile }
   })
 }
 function prepare(data) {
@@ -77,7 +77,7 @@ function triangle(ctx, img, points, uv) {
   ctx.drawImage(img, 0, 0)
   ctx.restore()
 }
-function draw(el, { data, bounds, img }, frame) {
+function draw(el, { data, bounds, img }, frame, part) {
   const { x0, x1, y0, y1 } = bounds
   const ctx = el.getContext('2d')
   const scale = Math.min(el.width / (x1 - x0), el.height / (y1 - y0)) * 0.83
@@ -87,8 +87,8 @@ function draw(el, { data, bounds, img }, frame) {
   ctx.translate(el.width / 2, el.height / 2)
   ctx.scale(scale, scale)
   ctx.translate(-(x0 + x1) / 2, -(y0 + y1) / 2)
-  for (const { coords, uv, tile } of project(data, frame)) {
-    if (!coords.length) continue
+  for (const { index, coords, uv, tile } of project(data, frame)) {
+    if (!coords.length || (part >= 0 && part !== index)) continue
     const [x, y, w, h] = data.tiles[tile]
     const tex = uv.map(([u, v]) => [(x + w * u) * img.width, (1 - y - h * v) * img.height])
     for (let i = 0; i < coords.length; i += 3) triangle(ctx, img, coords.slice(i, i + 3), tex.slice(i, i + 3))
@@ -100,7 +100,8 @@ export function Clip({ asset: a, large }) {
   const [art, ready] = useState(null),
     [frame, seek] = useState(0),
     [running, play] = useState(Boolean(large)),
-    [rate, speed] = useState(1)
+    [rate, speed] = useState(1),
+    [part, isolate] = useState(-1)
   useEffect(() => {
     const img = new Image(),
       controller = new AbortController()
@@ -118,8 +119,8 @@ export function Clip({ asset: a, large }) {
     return () => controller.abort()
   }, [a, large])
   useEffect(() => {
-    if (art) draw(ref.current, art, frame)
-  }, [art, frame])
+    if (art) draw(ref.current, art, frame, part)
+  }, [art, frame, part])
   useEffect(() => {
     if (!running || !art) return
     const timer = setInterval(() => seek((f) => (f + 1) % a.frames), 1000 / a.fps / rate)
@@ -166,12 +167,19 @@ export function Clip({ asset: a, large }) {
           ))}
         </select>
       </div>
-      <details>
-        <summary>
-          {a.fps} fps · {art?.data.nodes.length} parts
-        </summary>
-        <p>{art?.data.nodes.map((n) => n.name).join(' · ')}</p>
-      </details>
+      <label className="pick">
+        Isolate part
+        <select value={part} onChange={(e) => isolate(+e.target.value)}>
+          <option value="-1">All parts · {a.fps} fps</option>
+          {art?.data.nodes.map((n, i) => (
+            <option key={i} value={i}>
+              {i + 1} · {n.name}
+              {!n.points.length ? ' (no geometry)' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      {part >= 0 && !art.data.nodes[part].points.length && <p>This node has no visible geometry.</p>}
     </>
   )
 }

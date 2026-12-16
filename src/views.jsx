@@ -14,6 +14,7 @@ import {
   ArrowRight,
   AudioLines,
 } from 'lucide-react'
+import { Timeline, Regions, RecordBrowser } from './inspect'
 import { Clip } from './clip'
 import { url, stamp, bytes, rank, isAudio } from './util'
 
@@ -94,6 +95,7 @@ export function AudioPlayer({ a, player, setPlaying, auto }) {
 }
 export function Mesh({ asset: a, large }) {
   const ref = useRef(),
+    image = useRef(),
     drag = useRef()
   const source = useData(a, 'mesh')
   const [rot, setRot] = useState([-0.34, 0.22])
@@ -183,10 +185,12 @@ function Palette({ a }) {
 function ImageViewer({ a }) {
   const [scale, zoom] = useState(1),
     [pins, show] = useState(false),
+    [channel, setChannel] = useState('image'),
     [pos, move] = useState([0, 0]),
     [mini, setMini] = useState(false),
     [size, setSize] = useState(null)
   const ref = useRef(),
+    image = useRef(),
     drag = useRef()
   const level = a.group === 'Levels'
   const isSmall = level || a.format === 'PAW' || a.format === 'STE'
@@ -224,9 +228,10 @@ function ImageViewer({ a }) {
           style={{ transform: 'translate(' + pos[0] + 'px,' + pos[1] + 'px) scale(' + scale + ')' }}
         >
           <img
+            ref={image}
             draggable="false"
             alt={a.name}
-            src={url(a, mini ? 'mini' : 'image')}
+            src={url(a, mini ? 'mini' : channel)}
             onLoad={(e) => setSize([e.target.naturalWidth, e.target.naturalHeight])}
             style={{ imageRendering: !isSmall || scale > 2 || mini ? 'pixelated' : 'auto' }}
           />
@@ -259,6 +264,21 @@ function ImageViewer({ a }) {
         <button className="icon" title="Fit image" onClick={reset}>
           <Maximize2 />
         </button>
+        {a.group === 'Graphics' && a.format !== 'PAW' && (
+          <select
+            className="channels"
+            aria-label="Image channels"
+            value={channel}
+            onChange={(e) => {
+              setSize(null)
+              setChannel(e.target.value)
+            }}
+          >
+            <option value="image">Original</option>
+            <option value="rgb">Ignore alpha</option>
+            <option value="alpha">Alpha mask</option>
+          </select>
+        )}
         {level && (
           <>
             <button
@@ -285,6 +305,17 @@ function ImageViewer({ a }) {
         )}
         <span>{size?.join(' × ')}</span>
       </div>
+      {channel !== 'image' && (
+        <p>
+          {channel === 'rgb'
+            ? 'Shows RGB values even where alpha is zero. Edge colors can come from texture filtering.'
+            : 'White is opaque. Black is fully transparent.'}{' '}
+          <a className="channelSave" href={url(a, channel)} download={a.name + '-' + channel + '.png'}>
+            Download this view
+          </a>
+        </p>
+      )}
+      {size && a.regions?.boxes.length > 0 && <Regions a={a} image={image.current} />}
       {a.palette && <Palette a={a} />}
     </>
   )
@@ -293,7 +324,7 @@ function Doc({ a, hex = false }) {
   const [start, page] = useState(0)
   const [query, filter] = useState('')
   const content = useData(a, hex ? 'hex?start=' + start : 'text')
-  return (
+  const doc = (
     <>
       {hex ? (
         <div className="tools">
@@ -336,12 +367,23 @@ function Doc({ a, hex = false }) {
           ? 'Reading…'
           : query
             ? content
-                .split(a.category === 'Languages' ? '\n\n' : '\n')
+                .split(a.category === 'Languages' || a.format === 'XOM' ? '\n\n' : '\n')
                 .filter((line) => line.toLowerCase().includes(query.toLowerCase()))
                 .join('\n') || 'No matches'
             : content}
       </pre>
     </>
+  )
+  return a.scene ? (
+    <>
+      <Timeline text={content} />
+      <details>
+        <summary>All tracks and keyframes</summary>
+        {doc}
+      </details>
+    </>
+  ) : (
+    doc
   )
 }
 function LevelInfo({ a }) {
@@ -401,7 +443,7 @@ export function Detail({ a, close, saved, toggle, index, total, next, related })
   const format = hasImage ? 'PNG' : isAudio(a) ? 'WAV' : a.group === 'Movies' ? 'MP4' : 'TXT'
   useEffect(() => {
     const key = (e) => {
-      if (['INPUT', 'AUDIO', 'VIDEO'].includes(e.target.tagName) || index < 0) return
+      if (['INPUT', 'AUDIO', 'VIDEO', 'SELECT'].includes(e.target.tagName) || index < 0) return
       if (e.key === 'ArrowLeft' && index > 0) next(index - 1)
       if (e.key === 'ArrowRight' && index < total - 1) next(index + 1)
     }
@@ -446,6 +488,17 @@ export function Detail({ a, close, saved, toggle, index, total, next, related })
         )}
       </div>
       <div className="detailContent" key={a.id}>
+        {a.note && (
+          <div className="note">
+            <strong>{a.finding}</strong>
+            <p>{a.note}</p>
+            {a.link != null && (
+              <button className="control" onClick={() => related(a.link)}>
+                Open matching level <ArrowRight />
+              </button>
+            )}
+          </div>
+        )}
         {hasImage && <ImageViewer a={a} />}
         {level && <LevelInfo a={a} />}
         {a.group === 'Clips' && <Clip asset={a} large />}
@@ -470,6 +523,7 @@ export function Detail({ a, close, saved, toggle, index, total, next, related })
             </p>
           </>
         )}
+        {a.indexed && <RecordBrowser a={a} related={related} />}
         {a.group === 'Data' && <Doc a={a} />}
         {a.group === 'Files' && (
           <>
@@ -488,6 +542,13 @@ export function Detail({ a, close, saved, toggle, index, total, next, related })
             {a.path}
           </div>
           {a.source && <div>{a.source}</div>}
+          {a.shared && <div>Game Sharing · {a.shared.join(' / ')}</div>}
+          {a.inner != null && (
+            <div>
+              {a.shared ? 'Decoded ELF' : a.packed != null ? 'ZIP member' : 'File'} + 0x
+              {a.inner.toString(16).toUpperCase()}
+            </div>
+          )}
           <span>
             {a.format} · {bytes(a.size)} · {a.packed != null ? 'ZIP entry' : 'Disc'} @ 0x
             {a.offset.toString(16).toUpperCase()}
@@ -497,7 +558,11 @@ export function Detail({ a, close, saved, toggle, index, total, next, related })
         <div className="actions">
           <a className="control" href={url(a, 'raw')} download>
             <Download />
-            Original bytes
+            {a.format === 'Analysis'
+              ? 'Original BOOT.BIN'
+              : a.format === 'PBP'
+                ? 'Original package'
+                : 'Original bytes'}
           </a>
           {downloadable && (
             <a

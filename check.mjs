@@ -33,11 +33,66 @@ try {
     await nav(section)
     await click('.open')
     if (section === 'Clips') {
+      await page.getByLabel('Isolate part').selectOption({ index: 1 })
       await click('button[title="Next frame"]')
       await page.waitForSelector('.clipTools button[title="Play"]')
     }
     await close()
   }
+  await nav('Finds')
+  await page.reload({ waitUntil: 'networkidle' })
+  assert.equal(
+    await page
+      .locator('nav .current')
+      .innerText()
+      .then((s) => s.includes('Finds')),
+    true,
+  )
+  const choose = (label) => page.getByLabel('All findings').selectOption({ label })
+  await choose('Embedded graphics')
+  await click('.open')
+  for (const channel of ['rgb', 'alpha', 'image']) {
+    await page.getByLabel('Image channels').selectOption(channel)
+    await page.waitForSelector('.regions canvas')
+  }
+  await page.locator('.characters button').nth(3).click()
+  assert.match(await page.locator('.regions p').innerText(), /32 × 18/)
+  await close()
+  await choose('Unlisted terrain')
+  await click('.open')
+  await click('button:has-text("Open matching level")')
+  assert.match(await page.locator('.detailHeading small').innerText(), /16/)
+  await close()
+  await choose('Scene tracks')
+  await click('.open')
+  await page.waitForSelector('.timeline circle')
+  await page.locator('.timeline select').selectOption({ index: 1 })
+  await close()
+  await choose('Font pages')
+  await click('.open')
+  await page.locator('.characters button').nth(1).click()
+  assert.match(await page.locator('.regions p').innerText(), /Glyph 2 /)
+  await close()
+  if (await page.locator('option[value="Game Sharing"]').count()) {
+    await choose('Game Sharing')
+    await click('button[aria-label="Inspect Game Sharing · English"]')
+    await page.getByText("Mary Poppins' land", { exact: false }).first().waitFor()
+    await close()
+  }
+  await nav('Data')
+  await click('button[aria-label="Inspect MainGame.bdl"]')
+  await click('summary:has-text("Object index")')
+  await page.locator('.record select').first().selectOption('XSpriteSetDescriptor')
+  await page.locator('.record select').last().selectOption('706')
+  await page.locator('.links button').last().click()
+  await page.waitForFunction(() => document.querySelector('.record pre')?.innerText.includes('43 54 4e 52'))
+  assert.equal(await page.locator('.record select').last().inputValue(), '903')
+  await page.locator('.record select').last().selectOption('1355')
+  await page.locator('.links button').first().click()
+  await page.locator('.links button').first().click()
+  await click('.record button:has-text("Open decoded asset")')
+  assert.match(await page.locator('dialog h2').innerText(), /Demo Splash/)
+  await close()
   for (const name of ['Music', 'Sounds']) {
     await nav(name)
     await click('button.play')

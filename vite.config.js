@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { defineConfig } from 'vite'
 import { catalog } from './server/catalog.js'
 
@@ -10,6 +11,11 @@ function configure(server) {
   async function render(id, kind, page) {
     const h = handlers[id]
     switch (kind) {
+      case 'rgb':
+      case 'alpha': {
+        const image = h.png ? sharp(h.png()) : h.image()
+        return (kind === 'rgb' ? image.removeAlpha() : image.ensureAlpha().extractChannel(3)).png().toBuffer()
+      }
       case 'image':
       case 'thumb':
         if (h.png) return h.png()
@@ -27,6 +33,8 @@ function configure(server) {
       case 'motion':
       case 'mesh':
       case 'palette':
+      case 'records':
+      case 'record':
       case 'hex':
         return Buffer.from(h[kind](page))
       default:
@@ -50,6 +58,8 @@ function configure(server) {
     }
     const kind = match[2]
     const mime = {
+      rgb: 'image/png',
+      alpha: 'image/png',
       image: 'image/png',
       thumb: 'image/png',
       mini: 'image/png',
@@ -57,6 +67,8 @@ function configure(server) {
       poster: 'image/jpeg',
       audio: 'audio/wav',
       raw: 'application/octet-stream',
+      records: 'application/json',
+      record: 'application/octet-stream',
       motion: 'application/json',
       mesh: 'application/json',
       text: 'text/plain; charset=utf-8',
@@ -127,7 +139,7 @@ function configure(server) {
 export default defineConfig({
   plugins: [{ name: 'read-umd', configureServer: configure, configurePreviewServer: configure }],
   server: {
-    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/game/**'] },
-    watch: { ignored: ['**/game/**'] },
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/game/**', '**/.local/**'] },
+    watch: { ignored: ['**/game/**', '**/.local/**'] },
   },
 })

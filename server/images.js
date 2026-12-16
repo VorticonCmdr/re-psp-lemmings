@@ -139,3 +139,15 @@ export function meshes(file) {
   })
   return out
 }
+
+// PSP tiles are 16 bytes wide and eight rows high. A direct RGBA tile
+// therefore holds four pixels across, while indexed textures hold 16.
+export function batteryImage(raw) {
+  const pixels = Buffer.alloc(32 * 72 * 4)
+  for (let y = 0; y < 72; y++)
+    for (let x = 0; x < 32; x++) {
+      const src = (y >> 3) * 256 + (x >> 2) * 32 + (y % 8) * 4 + (x % 4)
+      pixels.writeUInt32LE(raw.readUInt32LE(src * 4), 4 * (x + y * 32))
+    }
+  return rgba(pixels, 32, 72)
+}

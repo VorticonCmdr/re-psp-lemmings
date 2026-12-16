@@ -8,8 +8,11 @@ Use Node 22.12+ with npm and FFmpeg on PATH, including ATRAC3, ATRAC3+, H.264 an
 
 ```sh
 npm ci
+npm run setup:share
 npm run dev
 ```
+
+For the full inventory, `npm run setup:share` builds an optional helper with Git, a C compiler and a C++17 compiler. The build downloads [pspdecrypt at the pinned revision](https://github.com/John-K/pspdecrypt/tree/c156627db7634d395c380c0a9589130f603307fc). You can also supply a local checkout with `npm run setup:share -- /path/to/pspdecrypt`. The helper stays in the ignored `.local/` directory. It reads PSP payloads in memory without executing game code. Restart Vite after installation. Without it, the three original DAT files remain available in Files and the 12 Game Sharing findings are omitted.
 
 Open the Network URL printed by Vite on a trusted LAN. Devices with access can read and download the catalog and original files. The server has no authentication. To serve only on this computer, run `npx vite --host 127.0.0.1`.
 
@@ -17,6 +20,9 @@ Open the Network URL printed by Vite on a trusted LAN. Devices with access can r
 
 ## Explore
 
+- Open **Finds** or append `#finds` to the server URL for the [disc audit](AUDIT.md). Filter by evidence type. Search works with source names, descriptor aliases, glyphs and Unicode codes such as `U+0065`.
+- Under **Data**, expand **Object index and original bytes** in a bundle, language table, sound bank or shared package inventory. Filter by type, select an object and follow links. Record 0 covers the header and string table. Record offsets are relative to the selected archive.
+- In **Graphics**, switch to **Ignore alpha** or **Alpha mask** to examine transparent areas. Font and sprite sheets include individual PNG crops. **Clips** can isolate one part at a time. Scene tracks have separate keyframe plots and text exports.
 - Press / or Cmd/Ctrl+K to search across categories. Bookmark assets to save them in the current browser.
 - Open an item and use the arrow keys to move through results. Escape closes the viewer.
 - Double-click a map or graphic to zoom, then drag to pan. Objects marks entrance, exit and trap coordinates. STE preview switches to the game's miniature, which can have a different crop from the terrain.
@@ -25,7 +31,13 @@ Open the Network URL printed by Vite on a trusted LAN. Devices with access can r
 - Data includes language tables, configuration, scripts, bundle types and string tables. Files includes 214 ISO files and 217 ZIP members, including duplicate data and software components. Open a file to page through its bytes. ZIP offsets refer to local ZIP headers on the disc.
 - The separate team040 map and editor sheet are in Graphics under Terrain. The 19 sections in global.laf are exact copies of files already present elsewhere on the disc.
 
+## Original PSP build
+
+See [Language, compiler and version evidence](TOOLCHAIN.md) for the C++ game code, SN Systems SNC attribution, Lua 5.0.1 and the limits of version identification. Run `npm run toolchain` to check the original executables.
+
 ## Verification
+
+Run `npm run audit` with the helper installed to verify disc gaps, archive inventories, terrain padding, sound-bank coverage, and the executable comparison.
 
 Run `npm test` with the original disc present. The suite reads the inventory, checks map and graphic decoding, validates animation links and mesh indices, and tests all audio and movie conversions. It checks stream timings with ffprobe. It does not compare the reconstructed scenes frame by frame with PSP hardware.
 

@@ -1289,3 +1289,198 @@ input[type='range'] {
     display: none;
   }
 }
+
+nav {
+  gap: clamp(14px, 1.3vw, 24px);
+  justify-content: space-between;
+}
+@media (max-width: 1290px) {
+  nav button:not(.current) small {
+    display: none;
+  }
+}
+.findBanner,
+.note {
+  padding: 15px 19px;
+  border: 1px solid #394338;
+  border-radius: 10px;
+  background: linear-gradient(115deg, #212b22, #1a1b22);
+  color: var(--green);
+}
+.findBanner {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-top: 22px;
+}
+.findBanner svg {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+.findBanner p,
+.note p,
+.regions p {
+  margin: 4px 0 0;
+  color: #c1c6c5;
+}
+.note {
+  margin-bottom: 16px;
+}
+.note button {
+  margin-top: 8px;
+}
+.grid .Data .preview {
+  background: linear-gradient(120deg, #1d2225, #13141b);
+  color: #94b992;
+}
+.grid .Data .preview > svg {
+  width: 34px;
+  height: 34px;
+}
+.grid .Data .preview .motionThumb {
+  width: 75%;
+  height: 65%;
+  color: var(--green);
+}
+.motionThumb polyline,
+.timeline polyline {
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+}
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  color: var(--muted);
+}
+.pick select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  color: white;
+}
+.timeline svg {
+  width: 100%;
+  height: auto;
+  color: var(--green);
+  border-radius: 8px;
+  background: repeating-linear-gradient(#131419 0 24px, #202329 24px 25px);
+}
+.timeline circle {
+  cursor: pointer;
+}
+.timeline input {
+  width: 100%;
+  margin: 16px 0;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font: 12px var(--mono);
+  gap: 8px;
+}
+.regions {
+  display: grid;
+  grid-template-columns: 154px 1fr;
+  gap: 18px;
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+}
+.sample {
+  height: 144px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+.sample canvas {
+  max-width: 100%;
+  max-height: 144px;
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+.characters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.characters button {
+  justify-content: center;
+  height: 30px;
+  width: 30px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+}
+.characters button:hover {
+  border-color: var(--green);
+}
+.characters [aria-pressed='true'] {
+  background: var(--green);
+  color: #121516;
+}
+@media (max-width: 600px) {
+  .regions {
+    grid-template-columns: 1fr;
+  }
+  .regions > div:first-child {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+  .sample {
+    width: 130px;
+  }
+  .findBanner svg {
+    display: none;
+  }
+}
+.record p {
+  overflow-wrap: anywhere;
+}
+.record > a {
+  width: fit-content;
+}
+.record pre {
+  white-space: pre;
+  max-height: 220px;
+}
+.record .pick select {
+  flex: 1;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 130px;
+  overflow: auto;
+}
+.links button {
+  font: 12px var(--mono);
+  color: var(--green);
+  border-radius: 5px;
+  padding: 5px 8px;
+  background: #282f27;
+  overflow-wrap: anywhere;
+}
+.links button:hover {
+  background: #374935;
+}
+.channels {
+  background: var(--bg);
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  padding: 7px;
+}
+.channelSave {
+  display: inline;
+  color: var(--green);
+}
