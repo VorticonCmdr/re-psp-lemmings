@@ -695,9 +695,17 @@ function App({ info, list }) {
   )
 }
 const root = createRoot(document.getElementById('root'))
-fetch('/api/catalog')
-  .then((r) => r.json())
-  .then((data) => root.render(<App {...data} />))
-  .catch(() =>
-    root.render(<p className="empty">Could not load Lemmings.ISO. Check the Vite server and reload.</p>),
+if (import.meta.env.MODE === 'pages') {
+  const Open = React.lazy(() => import('../pages/open.jsx'))
+  root.render(
+    <React.Suspense fallback={<p className="empty">Starting disc viewer…</p>}>
+      <Open ready={(data) => root.render(<App {...data} />)} />
+    </React.Suspense>,
   )
+} else
+  fetch('/api/catalog')
+    .then((r) => r.json())
+    .then((data) => root.render(<App {...data} />))
+    .catch(() =>
+      root.render(<p className="empty">Could not load Lemmings.ISO. Check the Vite server and reload.</p>),
+    )

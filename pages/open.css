@@ -1,0 +1,83 @@
+.discOpen .wrap {
+  max-width: 1050px;
+}
+.discOpen header .wrap,
+.discOpen .brand,
+.discLinks,
+.discPicker small {
+  display: flex;
+  align-items: center;
+}
+.discOpen header .wrap {
+  justify-content: space-between;
+}
+.discOpen a {
+  font-size: 13px;
+  color: #c0c3ce;
+  gap: 4px;
+}
+.discOpen a:hover {
+  color: var(--green);
+}
+.discOpen a svg,
+.discPicker small svg {
+  width: 15px;
+  height: 15px;
+}
+.discPicker {
+  border: 1px dashed #505561;
+  border-radius: 16px;
+  background: var(--surface);
+  text-align: center;
+  padding: clamp(28px, 6vh, 62px) 18px;
+  margin: 22px 0;
+}
+.discPicker.over {
+  border-color: var(--green);
+  background: #243022;
+}
+.discPicker > svg {
+  width: 48px;
+  height: 48px;
+  color: var(--green);
+  stroke-width: 1.4;
+}
+.discPicker h2 {
+  justify-content: center;
+  margin: 15px 0 10px;
+  font-size: clamp(22px, 4vw, 30px);
+  letter-spacing: -0.04em;
+}
+.discPicker p {
+  max-width: 420px;
+  color: #bbbfcf;
+  line-height: 1.6;
+  margin: 0 auto;
+}
+.discPicker [role='alert'] {
+  color: #ffac91;
+  margin: 16px auto;
+  overflow-wrap: anywhere;
+}
+.discPicker button {
+  margin: 24px auto 16px;
+  font-weight: 650;
+  background: var(--green);
+  color: #152313;
+  padding: 14px 28px;
+  border-radius: 9px;
+}
+.discPicker button:hover {
+  background: #c8ff90;
+}
+.discPicker small,
+.discLinks {
+  gap: 7px;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.discLinks {
+  gap: 16px 30px;
+  flex-wrap: wrap;
+}

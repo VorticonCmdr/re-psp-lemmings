@@ -14,8 +14,34 @@ try {
   const click = (sel) => page.locator(sel).first().click()
   const nav = (g) => page.locator('nav button').filter({ hasText: g }).click()
   const close = () => page.keyboard.press('Escape')
-  const base = process.argv[2] || 'http://localhost:5173/'
+  const pages = process.argv[2] === '--pages'
+  const base = pages ? 'http://127.0.0.1:4187/re-psp-lemmings/' : process.argv[2] || 'http://localhost:5173/'
+  const openDisc = async () => {
+    await page.locator('.discPicker input').setInputFiles('game/Lemmings.ISO')
+    await page.waitForSelector('nav')
+  }
+  if (pages) {
+    page.on('request', (request) => {
+      if (/^https?:/.test(request.url()) && (request.method() !== 'GET' || !request.url().startsWith(base)))
+        errors.push(request.url())
+    })
+    page.on('response', (r) => {
+      if (r.url().startsWith(base + '__disc/') && !r.fromServiceWorker()) errors.push(r.url())
+    })
+  }
   await page.goto(base, { waitUntil: 'networkidle' })
+  if (pages) {
+    await page
+      .locator('.discPicker input')
+      .setInputFiles({
+        name: 'invalid.iso',
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.alloc(40000),
+      })
+    await page.getByRole('alert').waitFor()
+    await openDisc()
+    await page.waitForFunction(() => document.querySelector('img[src*=__disc]')?.naturalWidth > 0)
+  }
   for (const width of [320, 375, 430, 480, 620, 740, 860, 1024, 1130, 1280]) {
     await page.setViewportSize({ width, height: 850 })
     assert.equal(await page.evaluate(() => document.body.scrollWidth), width)
@@ -42,6 +68,7 @@ try {
   }
   await nav('Finds')
   await page.reload({ waitUntil: 'networkidle' })
+  if (pages) await openDisc()
   assert.equal(
     await page
       .locator('nav .current')
@@ -134,6 +161,7 @@ try {
   await button('Compare all')
   assert.equal(await page.locator('.skillViewport canvas').count(), 3)
   await page.reload({ waitUntil: 'networkidle' })
+  if (pages) await openDisc()
   await button('Draft 1 at 1% · Place brick')
   assert.deepEqual(await page.locator('.compareStatus').allTextContents(), [
     'No brick · 0, 0',
@@ -178,6 +206,7 @@ try {
   await button('Terrain edits')
   await button('Grid')
   await page.reload({ waitUntil: 'networkidle' })
+  if (pages) await openDisc()
   assert.equal(await page.locator('.skillChoice [aria-pressed=true]').innerText(), 'Basher')
   await button('Builder')
   const cycle = page.getByLabel('Cycle', { exact: true })
@@ -246,6 +275,7 @@ try {
   await button('Set start')
   assert.equal(await page.locator('.stopped').innerText(), 'One-way terrain')
   await page.reload({ waitUntil: 'networkidle' })
+  if (pages) await openDisc()
   await map.waitFor()
   assert.equal(await stat(0), '438, 440')
   await map.click({ position: { x: 10, y: 15 } })

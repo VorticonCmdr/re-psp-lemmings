@@ -1,5 +1,6 @@
 export const groups = ['Levels', 'Graphics', 'Clips', 'Music', 'Sounds', 'Movies', 'Models', 'Data', 'Files']
-export const url = (a, k) => '/api/' + a.id + '/' + k
+const api = import.meta.env?.MODE === 'pages' ? import.meta.env.BASE_URL + '__disc/' : '/api/'
+export const url = (a, k) => api + a.id + '/' + k
 export const isAudio = (a) => a.group === 'Music' || a.group === 'Sounds'
 export const rank = (a) => a.rank + ' ' + String(a.number).padStart(2, '0')
 export const bytes = (n) =>

@@ -1,10 +1,22 @@
 # Lemmings Asset Explorer
 
-A local archive viewer for the European PSP release UCES-00109. It reads `game/Lemmings.ISO` directly and keeps decoded content in memory. The pixel landscape and header mascot are original interface illustrations. The asset previews come from the disc.
+**[Open Lemmings Asset Explorer ↗](https://www.decompile.tools/re-psp-lemmings/)**
+
+Explore the European PSP release of *Lemmings* (2006, **UCES-00109**) from your own uncompressed ISO. Browse 156 levels, inspect textures and 3D scenes, listen to music and effects, or compare the original skill scripts in the simulation lab. The [disc audit](AUDIT.md) and [toolchain notes](TOOLCHAIN.md) document what the files reveal about the game.
+
+## Open in your browser
+
+1. Visit the [GitHub Pages viewer](https://www.decompile.tools/re-psp-lemmings/) in a recent desktop browser with service workers enabled. The 3D scene explorer also requires WebGL 2.
+2. Drag your ISO onto the page or select **Choose ISO**. No extraction or installation is required.
+3. Start with **Levels → Just dig!** to inspect terrain and collision layers, or [open the lab](https://www.decompile.tools/re-psp-lemmings/#lab) to compare two runs.
+
+**The ISO stays on your device.** A worker reads the selected file in memory. A service worker routes asset requests back to that tab. Reloading asks you to select the file again. Neither the repository nor the deployment includes the ISO or extracted game assets. The header mascot and pixel landscape are original interface illustrations.
+
+The browser downloads the media decoder on demand (about 31 MiB for music and movie support). For the 12 additional Game Sharing findings, use the local setup with the native helper below. The three original DAT files remain accessible under **Files** in the browser.
 
 ## Run
 
-Use Node 22.12+ with npm and FFmpeg on PATH, including ATRAC3, ATRAC3+, H.264 and AAC support. The integration tests also use ffprobe.
+For the local server, place your disc image at `game/Lemmings.ISO` in the checkout. Use Node 22.12+ with npm and FFmpeg on PATH, including ATRAC3, ATRAC3+, H.264 and AAC support. The integration tests also use ffprobe.
 
 ```sh
 npm ci
@@ -16,7 +28,21 @@ For the full inventory, `npm run setup:share` builds an optional helper with Git
 
 Open the Network URL printed by Vite on a trusted LAN. Devices with access can read and download the catalog and original files. The server has no authentication. To serve only on this computer, run `npx vite --host 127.0.0.1`.
 
-`npm run build` bundles the interface. Use `npm run preview` to serve the build with the same disc middleware. The static files alone cannot read the ISO.
+`npm run build` bundles the local interface in `dist/`. Use `npm run preview` to serve that build with the same disc middleware.
+
+## GitHub Pages build
+
+The [deployment workflow](.github/workflows/pages.yml) publishes only `dist-pages/` on pushes to `main`. This build needs neither a game disc nor native FFmpeg. To reproduce it locally, run the following from the repository root.
+
+```sh
+npm ci
+npm run build:pages
+npm run preview:pages -- --host 127.0.0.1 --port 4187
+```
+
+Open [the static preview](http://127.0.0.1:4187/re-psp-lemmings/). The service worker requires HTTPS or a loopback address. For a fork, set the project path in [pages.config.js](pages.config.js) and select **GitHub Actions** as the Pages source.
+
+The static build uses [@ffmpeg/core 0.12.10](https://www.npmjs.com/package/@ffmpeg/core/v/0.12.10) ([GPL-2.0-or-later](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), [source and build instructions](https://github.com/ffmpegwasm/ffmpeg.wasm)) for browser media conversion.
 
 ## Explore
 
@@ -80,4 +106,6 @@ Run `npm run audit` with the helper installed to verify disc gaps, archive inven
 
 Run `npm test` with the original disc present. The suite reads the inventory, checks map and graphic decoding, validates level objects and animation links, renders every mesh, and tests all audio and movie conversions. It checks stream timings with ffprobe. It does not compare the reconstructed scenes frame by frame with PSP hardware.
 
-For the browser smoke test, run `npm run check -- http://localhost:5177/` with the live Vite URL and Google Chrome installed. Music is decoded to stereo PCM WAV for listening and export. The original ATRAC files remain available. Silent PMF files have no separate private audio stream on this disc.
+With Google Chrome installed, run `npm run check -- http://localhost:5177/` using the live Vite URL. For the static build, start the Pages preview above and run `npm run check:pages` in another terminal. It opens `game/Lemmings.ISO` through the file picker, verifies that the service worker handles disc reads, then exercises the same viewer and lab controls.
+
+Music is decoded to stereo PCM WAV for listening and export. The original ATRAC files remain available. Silent PMF files have no separate private audio stream on this disc.
