@@ -108,6 +108,11 @@ export function catalog(path) {
         total: +data.NumberOfLemmings,
         save: +data.MinNumberOfLemmingsToSave,
         data,
+        // A few lines omit the comma after the type. Some levels have
+        // several overlapping regions, so keep their original order.
+        materials: entries
+          .filter(([k]) => k === 'Indestructible')
+          .map(([, v]) => v.match(/-?\d+(?:\.\d+)?/g).map(Number)),
         points: entries.filter(([key]) => ['Trap', 'EntrancePoint', 'ExitPoint'].includes(key)),
         width,
         height: 512,

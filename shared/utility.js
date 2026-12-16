@@ -1,3 +1,5 @@
+import { solidAt, materialAt } from './terrain.js'
+
 // The utility file is ASCII. Keep original line numbers, byte offsets and
 // comments for inspection, even where we interpret a commented-out draft.
 const widths = { hotspot: 4, movelemming: 2, removeland: 4, graphicaloffset: 2 }
@@ -30,6 +32,7 @@ export function programs(text, config = '') {
       first,
       events,
       blockSize,
+      gravity: Number(config.match(/^Gravity\s*=\s*(-?[\d.]+)/m)?.[1] ?? -0.11),
       speed: speeds[speedKey[skill]] ?? 1,
     }
     let current
@@ -138,6 +141,18 @@ export class UtilityInterpreter {
   constructor(script, options = {}) {
     this.script = script
     this.options = options
+    if (options.map) {
+      const [x, y] = options.start ?? []
+      if (
+        !Number.isInteger(x) ||
+        !Number.isInteger(y) ||
+        x < 0 ||
+        y < 0 ||
+        x >= options.map.width ||
+        y >= options.map.height
+      )
+        throw RangeError('Choose a start pixel inside the PAW')
+    }
     this.code = script.events.map(instructions)
     const frames = options.frames ?? (script.skill === 'Builder' ? 60 : script.skill === 'Digger' ? 38 : 68)
     const seconds = script.anim ? f(f(frames / (options.fps ?? 30)) - 0.25) : null
@@ -150,6 +165,7 @@ export class UtilityInterpreter {
 
   reset() {
     const dir = this.options.facing === 'left' ? -1 : 1
+    const { map, start } = this.options
     this.state = {
       cycle: 1,
       time: 0,
@@ -160,7 +176,10 @@ export class UtilityInterpreter {
       y: 0,
       origin: [0, 0],
       offset: [0, 0],
-      base: this.options.base ?? terrain(this.script.skill, this.options.mode, dir),
+      level: map
+        ? { code: map.code, start, width: map.width, height: map.height, regions: map.regions }
+        : undefined,
+      base: map ? [] : (this.options.base ?? terrain(this.script.skill, this.options.mode, dir)),
       edits: [],
       cuts: [],
       effects: [],
@@ -185,10 +204,15 @@ export class UtilityInterpreter {
 
   sample(x, y) {
     const s = this.state
+    if (s.level) {
+      const [x0, y0] = s.level.start
+      if (x + x0 < 0 || y + y0 < 0 || x + x0 >= s.level.width || y + y0 >= s.level.height) return false
+    }
     for (let i = s.edits.length - 1; i >= 0; i--) {
       const edit = s.edits[i]
       if (contains(edit.rect, x, y)) return edit.solid
     }
+    if (s.level) return solidAt(this.options.map, x + s.level.start[0], y + s.level.start[1])
     return s.base.some((rect) => contains(rect, x, y))
   }
 
@@ -207,31 +231,56 @@ export class UtilityInterpreter {
     const s = this.state,
       mode = this.options.mode
     const [l, t, r, b] = s.hotspot
-    let hit = false
-    for (let y = t; y < b && !hit; y++)
-      for (let x = l; x < r; x++)
-        if (this.sample(x, y)) {
-          hit = true
-          break
-        }
-    const x = Math.floor(s.x + s.offset[0]),
-      y = -Math.floor(s.y + s.offset[1])
-    // Approximate the separate native vertical support ray in script pixels.
-    let supported = false
-    for (let i = -1; i <= 6; i++)
-      if (this.sample(x, y + i)) {
-        supported = true
+    let contact = null,
+      material = 0
+    const [x0, y0] = s.level?.start ?? [0, 0]
+    for (let y = t; y < b && !contact; y++) {
+      for (let x = l; x < r; x++) {
+        if (!this.sample(x, y)) continue
+        contact = [x0 + x, y0 + y]
+        if (s.level) material = materialAt(this.options.map, ...contact)
         break
       }
+    }
+    const hit = !!contact
+    const x = Math.floor(s.x + s.offset[0]),
+      y = -s.y - s.offset[1]
+    // 0xd774 calls the vertical scan with position + one pixel and
+    // abs(Gravity). 0x18c340 initializes the PAW scale to 0.0489.
+    const bottom = Math.ceil(y - 1 + Math.abs(this.script.gravity) / 0.0489) + 1
+    let support = null
+    for (let row = Math.ceil(y) - 1; row <= bottom; row++)
+      if (this.sample(x, row)) {
+        support = [x0 + x, y0 + row]
+        break
+      }
+    const supported = !!support
     let reason
-    if (this.script.stop === 'HitLand' && hit) reason = 'Hit land'
+    if (material === 1) reason = 'Indestructible terrain'
+    else if (
+      this.script.skill !== 'Digger' &&
+      ((material === 2 && s.dir > 0) || (material === 3 && s.dir < 0))
+    )
+      reason = 'One-way terrain'
+    else if (this.script.stop === 'HitLand' && hit) reason = 'Hit land'
     else if (this.script.skill !== 'Builder' && !supported) reason = 'No support'
     else if (!this.script.stop && !hit) reason = 'No land in hotspot'
     if (mode === 'pass' || mode === 'fail')
       reason = mode === 'fail' && kind === 'event' ? 'Forced failure' : undefined
     // A Builder may begin even if the assignment probe fails.
     if (kind === 'start' && this.script.skill === 'Builder') reason = undefined
-    const check = { cycle: s.cycle, at: s.time, kind, rect: s.hotspot, hit, supported, reason }
+    const check = {
+      cycle: s.cycle,
+      at: s.time,
+      kind,
+      rect: s.hotspot,
+      hit,
+      contact,
+      material,
+      supported,
+      support,
+      reason,
+    }
     s.checks.push(check)
     if (reason) this.stop(reason, kind === 'event')
     return check
@@ -247,7 +296,13 @@ export class UtilityInterpreter {
       w = h * 4
     const x = Math.floor(s.x) - (s.dir === 1 ? 0 : w),
       y = -Math.floor(s.y + h - 0.0001)
-    s.edits.push({ solid: true, rect: [x, y, x + w, y + h], cycle: s.cycle, index: s.index })
+    // The landscape routine can reject a write at the edge even after
+    // the dispatcher has counted the brick.
+    const [x0, y0] = s.level?.start ?? [0, 0]
+    const fits =
+      !s.level || (x + x0 >= w && y + y0 >= h && x + x0 <= s.level.width - w && y + y0 <= s.level.height - h)
+    if (fits) s.edits.push({ solid: true, rect: [x, y, x + w, y + h], cycle: s.cycle, index: s.index })
+    else s.bricks.at(-1).rejected = true
     if (s.brickCount >= 10) {
       const cue = { cycle: s.cycle, at: s.time, x: s.x, y: s.y }
       s.effects.push({ ...cue, name: 'EffectSoundChink' })
@@ -316,6 +371,7 @@ export class UtilityInterpreter {
         value,
         x: s.x,
         y: s.y,
+        mapPosition: s.level ? [s.level.start[0] + s.x, s.level.start[1] - s.y] : undefined,
         dir: s.dir,
         offset: s.offset,
         animation: s.anim,
@@ -431,5 +487,12 @@ export function editProgram(base, text) {
         throw Error('Unsupported ' + o.value + ' at line ' + o.line)
     }
   }
-  return { ...p, speed: base.speed, blockSize: base.blockSize, version: base.version, edited: true }
+  return {
+    ...p,
+    speed: base.speed,
+    gravity: base.gravity,
+    blockSize: base.blockSize,
+    version: base.version,
+    edited: true,
+  }
 }

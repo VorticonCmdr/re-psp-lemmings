@@ -1,3 +1,4 @@
+import { decodeTerrain, solidAt, surface, materialAt } from '../shared/terrain.js'
 import { replay, editProgram, UtilityInterpreter } from '../shared/utility.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -36,6 +37,15 @@ test('All level maps, preview maps and graphics decode', async () => {
     if (a.format === 'PAW' && a.width) {
       assert.ok(info.width >= a.width)
       const tiles = h.raw()
+      const map = decodeTerrain(tiles, a, true)
+      assert.deepEqual([map.width, map.height], [info.width, info.height])
+      assert.ok(data.equals(Buffer.from(map.rgba.buffer)), a.code)
+      const start = surface(map, ...map.entrances[0], true)
+      assert.ok(solidAt(map, ...start), a.code)
+      for (const p of skills) {
+        const s = replay(p, 1, { map, start })
+        assert.ok(s.halted || s.index === p.events.length - 1, a.code + ' ' + p.skill)
+      }
       for (let i = 0; i < tiles.length; i += 10240) assert.ok((tiles.readUInt16LE(i) + 1) * 64 <= info.width)
     } else if (a.width) assert.deepEqual([info.width, info.height], [a.width, a.height], a.path)
     if (a.group === 'Levels') {
@@ -279,7 +289,7 @@ test('Utility loader quantizes percentages, reads speeds and advances one record
   assert.throws(() => machine.update(10), RangeError)
   assert.equal(machine.seek(1, 0.1).bricks.length, 0)
   const digger = new UtilityInterpreter(dig)
-  assert.equal(dig.anim,'Dig1')
+  assert.equal(dig.anim, 'Dig1')
   assert.equal(digger.duration, 1016)
   assert.equal(digger.update(0).anim, 'Dig1')
   assert.equal(digger.update(217).anim, 'Dig1')
@@ -355,4 +365,54 @@ test('Local copies run the same dispatcher without changing the source record', 
     () => editProgram(released, released.source.replace('0,-25,7,-10', '0,-250,200,-10')),
     /hotspot/,
   )
+})
+
+function terrainFor(code) {
+  const level = group('Levels').find((l) => l.code === code)
+  return decodeTerrain(handlers[level.id].raw(), level)
+}
+
+test('Fun 01 has a finite shaft. Backward seeking restores the original PAW', () => {
+  const map = terrainFor('fun001')
+  const start = surface(map, ...map.entrances[0], true)
+  assert.deepEqual(start, [736, 222])
+  const machine = new UtilityInterpreter(skills[1], { map, start })
+  const s = machine.seek(50, 1)
+  assert.equal(s.cycle, 20)
+  assert.equal(s.cuts.length, 40)
+  assert.equal(s.reason, 'No support')
+  assert.deepEqual(s.trace.at(-1).mapPosition, [736, 342])
+  assert.equal(machine.sample(0, 0), false)
+  assert.ok(solidAt(map, ...start))
+  machine.seek(1, 0)
+  assert.equal(machine.sample(0, 0), true)
+  assert.throws(() => new UtilityInterpreter(released, { map, start: [map.width, 12] }), RangeError)
+  const builder = new UtilityInterpreter(released, { map, start })
+  builder.seek(1, 0.5)
+  assert.ok(builder.sample(0, -2))
+  assert.equal(solidAt(map, 736, 220), false)
+  assert.equal(replay(released, 0.5, { map, start: [0, 0] }).edits.length, 0)
+})
+
+test('All material records survive parsing, with inclusive edges, overlap order and directional checks', () => {
+  const regions = group('Levels').flatMap((l) => l.materials)
+  assert.deepEqual(
+    [1, 2, 3].map((type) => regions.filter((r) => r[0] === type).length),
+    [345, 12, 6],
+  )
+  const map = terrainFor('fun011')
+  assert.equal(materialAt(map, 463, 439), 1)
+  assert.equal(materialAt(map, 463, 438), 2)
+  assert.equal(materialAt(map, 462, 438), 0)
+  const [bash, dig] = skills
+  const stop = replay(dig, 1, { map, start: [327, 441] })
+  assert.equal(stop.reason, 'Indestructible terrain')
+  assert.equal(stop.trace.length, 0)
+  assert.deepEqual(stop.checks[0].contact, [327, 441])
+  assert.equal(replay(bash, 1, { map, start: [438, 440] }).reason, 'One-way terrain')
+  assert.equal(replay(bash, 1, { map, start: [700, 192], facing: 'left' }).halted, false)
+  const other = terrainFor('fun024')
+  assert.equal(replay(bash, 1, { map: other, start: [862, 182], facing: 'left' }).reason, 'One-way terrain')
+  assert.equal(replay(bash, 1, { map: other, start: [730, 169] }).halted, false)
+  assert.equal(terrainFor('tri023').regions.length, 6)
 })

@@ -43,11 +43,13 @@ The inspector reads Team17’s utility command format from `Common/utilityscript
 | Builder draft 1 | 197 | 4 | 1% | 7, 3.5 at 0% |
 | Builder draft 2 | 217 | 3 | 50% | 7, 3.5 at 100% |
 
-Use **Cycle** to jump to a later pass with accumulated terrain, movement and brick counts. **Continue across cycles** runs up to 13 cycles so the second Builder draft can reach its final check. **Restart** clears the run. Enable **Sound** for the selected Builder’s last three brick warnings. Try **Wall ahead** or **Short ground** to investigate stops. **Assume pass** and **Fail first hotspot** override the terrain probes for comparison.
+To run on one of the 156 original maps, open a level and choose **Run scripts on this level**, or choose **Terrain → ISO level** in Scripts. Try `#scripts/digger/fun001` for the first entrance of “Just dig!” or `#scripts/basher/fun011/438/440/right` for a one-way wall. Click the overview to place the lemming, or enter X and Y in level pixels and press **Set start**. The address records the level, start and facing. The skill inspector allows experiments regardless of the level’s inventory.
+
+Use **Cycle** to jump to a later pass with accumulated terrain, movement and brick counts. **Continue across cycles** runs up to 13 cycles on test ground so the second Builder draft can reach its final check. On ISO terrain, excavation can continue across the map until a check stops it. **Restart** clears the run and restores the original terrain. Enable **Sound** for the selected Builder’s last three brick warnings. Try **Wall ahead** or **Short ground** to investigate stops. **Assume pass** and **Fail first hotspot** override the terrain probes for comparison.
 
 Use the frame buttons to inspect a pose or the event buttons to catch commands closer together than one frame. Select a trace row, source line, comparison cell or timeline mark to seek. Select a preview to focus its trace. **Trace JSON** includes previous cycles, terrain edits, check results, commands and cues. **Script** downloads the selected section. **Edit** opens a temporary copy. **Apply & run** validates it and starts at cycle one. Restore the original or leave Scripts to discard edits. The ISO stays read-only.
 
-For an elapsed-time experiment, run `npm run --silent interpret -- builder 20000 60`. See [the reconstruction notes](INTERPRETER.md) for the update loop, binary evidence and limits of the test terrain.
+For an elapsed-time experiment, run `npm run --silent interpret -- digger 20000 60 fun001`. See [the reconstruction notes](INTERPRETER.md) for the update loop, binary evidence and limits of the test terrain.
 
 ## Original PSP build
 

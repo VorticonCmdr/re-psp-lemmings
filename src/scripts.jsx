@@ -22,6 +22,8 @@ import {
 } from 'lucide-react'
 import { replay, instructions, editProgram } from '../shared/utility'
 import { SkillStage, useSkillArt, poseFrame } from './skill-stage'
+import { LevelTerrain, useTerrain } from './level-terrain'
+import { surface } from '../shared/terrain'
 import { url } from './util'
 import './scripts.css'
 
@@ -53,7 +55,7 @@ function saveTrace(program, state, options) {
       cycle: state.cycle,
       reason: state.reason,
       checks: state.checks,
-      terrain: { base: state.base, edits: state.edits },
+      terrain: { level: state.level, base: state.base, edits: state.edits },
       effects: state.effects,
       sounds: state.sounds,
       cycleTime: state.time,
@@ -401,12 +403,19 @@ export function ScriptInspector({ list, initial, open }) {
     [playing, setPlaying] = useState(false),
     [loop, setLoop] = useState(true),
     [speed, setSpeed] = useState(0.5)
-  const [options, toggle] = useState({
+  const levels = useMemo(() => list.filter((a) => a.group === 'Levels'), [list])
+  const [, , initialCode, initialX, initialY, initialFacing] = location.hash.split('/')
+  const [code, setCode] = useState(() => levels.find((l) => l.code === initialCode)?.code)
+  const [position, setPosition] = useState(() =>
+    /^\d+$/.test(initialX) && /^\d+$/.test(initialY) ? [+initialX, +initialY] : null,
+  )
+  const [controls, toggle] = useState({
     hotspot: true,
     changes: true,
     grid: false,
-    mode: 'terrain',
-    facing: 'right',
+    showRegions: true,
+    mode: code ? 'level' : 'terrain',
+    facing: initialFacing === 'left' ? 'left' : 'right',
     audio: false,
   })
   const [requestedCycle, setCycle] = useState(1)
@@ -419,30 +428,64 @@ export function ScriptInspector({ list, initial, open }) {
     restart()
     setPlaying(!!copy)
   }
-  const art = useSkillArt(list)
+  const level = controls.mode === 'level' ? (levels.find((l) => l.code === code) ?? levels[0]) : null
+  const loaded = useTerrain(level)
+  const map = loaded?.error ? null : loaded
+  const start = useMemo(
+    () =>
+      map
+        ? position && position[0] < map.width && position[1] < map.height
+          ? position
+          : surface(map, ...map.entrances[0], true)
+        : null,
+    [map, position],
+  )
+  const options = { ...controls, map, start }
+  const art = useSkillArt(list, level?.theme)
+  useEffect(() => {
+    const suffix = level
+      ? '/' + level.code + (start ? '/' + start.join('/') + '/' + controls.facing : '')
+      : ''
+    history.replaceState(null, '', '#scripts/' + (compare ? 'compare' : revision(program)) + suffix)
+  }, [level, start, controls.facing, program, compare])
+
   const original = list.find((a) => a.group === 'Data' && a.name === 'utilityscripts.txt')
   const group = useMemo(() => (compare ? builder : [program]), [compare, builder, program])
-  // Include cycle 13 so Draft 2 can run its final CHECK_BRICK at zero.
-  const limit = useMemo(
-    () =>
-      Math.max(
-        ...group.map((p) => replay(p, 1, { mode: options.mode, facing: options.facing, cycle: 13 }).cycle),
-      ),
-    [group, options.mode, options.facing],
+  const run = useMemo(
+    () => ({ map, start, mode: controls.mode, facing: controls.facing }),
+    [map, start, controls.mode, controls.facing],
   )
+  // Cover the full width or depth of the map at the original stride.
+  const limit = useMemo(() => {
+    const cycles =
+      map && program.skill !== 'Builder'
+        ? Math.ceil(program.skill === 'Basher' ? map.width / 34 : map.height / 6) + 1
+        : 13
+    return Math.max(...group.map((p) => replay(p, 1, { ...run, cycle: cycles }).cycle))
+  }, [group, run, program.skill])
   const cycle = Math.min(requestedCycle, limit)
   const end = useMemo(
     () =>
       Math.max(
         ...group.map((p) => {
-          const s = replay(p, 1, { mode: options.mode, facing: options.facing, cycle })
+          const s = replay(p, 1, { ...run, cycle })
           return s.cycle < cycle ? 0 : s.time
         }),
       ),
-    [group, options.mode, options.facing, cycle],
+    [group, run, cycle],
   )
-  const states = group.map((p) => replay(p, Math.min(end, clock), { ...options, cycle }))
+  const times = timesFor(group)
+  const phase = Math.min(end, clock)
+  const eventTime = times.findLast((t) => t <= phase) ?? 0
+  // Terrain changes only at event boundaries. Reuse the snapshot between
+  // events so late-cycle scrubbing does not rescan the entire run per frame.
+  const snapshots = useMemo(
+    () => group.map((p) => replay(p, eventTime, { ...run, cycle })),
+    [group, eventTime, run, cycle],
+  )
+  const states = snapshots.map((s) => (s.halted ? s : { ...s, time: phase }))
   const state = states[group.indexOf(program)]
+  const probe = state.checks.at(-1)
   const sound = useRef(null)
   const lastCue = useRef(0)
   useEffect(() => {
@@ -466,16 +509,14 @@ export function ScriptInspector({ list, initial, open }) {
     setCycle(1)
     seek(0)
   }
-  const times = timesFor(group)
   function choose(p, all = false) {
     if (p.skill !== program.skill) {
       setCycle(1)
       if (['wall', 'gap'].includes(options.mode) || (!hasCheck(p) && options.mode === 'fail'))
-        toggle({ ...options, mode: 'terrain' })
+        toggle({ ...controls, mode: 'terrain' })
     }
     pick(p)
     compareAll(all)
-    history.replaceState(null, '', '#scripts/' + (all ? 'compare' : revision(p)))
   }
   useEffect(() => {
     if (!playing || !art || art.error) return
@@ -537,7 +578,9 @@ export function ScriptInspector({ list, initial, open }) {
     )
   const building = program.skill === 'Builder'
   const status = state.halted
-    ? 'Stopped at ' + percent(state.time)
+    ? state.index < 0
+      ? 'Cannot start'
+      : 'Stopped at ' + percent(state.time)
     : 'Event ' + (state.index + 1) + ' / ' + program.count
   return (
     <section className="lab">
@@ -604,7 +647,7 @@ export function ScriptInspector({ list, initial, open }) {
             <button
               aria-pressed={options[k]}
               key={k}
-              onClick={() => toggle({ ...options, [k]: !options[k] })}
+              onClick={() => toggle({ ...controls, [k]: !options[k] })}
             >
               <Icon />
               {label}
@@ -618,8 +661,12 @@ export function ScriptInspector({ list, initial, open }) {
           <select
             aria-label="Collision checks"
             value={options.mode}
-            onChange={(e) => toggle({ ...options, mode: e.target.value })}
+            onChange={(e) => {
+              if (level || e.target.value === 'level') restart()
+              toggle({ ...controls, mode: e.target.value })
+            }}
           >
+            <option value="level">ISO level</option>
             <option value="terrain">Test ground</option>
             {building ? <option value="wall">Wall ahead</option> : <option value="gap">Short ground</option>}
             <option value="pass">Assume pass</option>
@@ -633,7 +680,7 @@ export function ScriptInspector({ list, initial, open }) {
           <select
             aria-label="Facing"
             value={options.facing}
-            onChange={(e) => toggle({ ...options, facing: e.target.value })}
+            onChange={(e) => toggle({ ...controls, facing: e.target.value })}
           >
             <option value="right">Right</option>
             <option value="left">Left</option>
@@ -661,7 +708,7 @@ export function ScriptInspector({ list, initial, open }) {
             <button
               title="Brick warnings"
               aria-pressed={options.audio}
-              onClick={() => toggle({ ...options, audio: !options.audio })}
+              onClick={() => toggle({ ...controls, audio: !options.audio })}
             >
               {options.audio ? <Volume2 /> : <VolumeX />} Sound
             </button>
@@ -685,185 +732,238 @@ export function ScriptInspector({ list, initial, open }) {
                 : program.speed + '× skill speed'}
         </span>
       </div>
-      <div className={'scriptLayout ' + (compare ? 'comparing' : '')}>
-        <div className="scriptPanel playback">
-          <div className="stages">
-            {group.map((p, i) => {
-              const s = states[i]
-              const preview = (
-                <>
-                  <SkillStage art={art} script={p} state={s} options={options} />
-                  <span className="stageTitle">
-                    {compare
-                      ? p.version
-                      : s.anim + ' · ' + (poseFrame(art, s) + 1) + ' / ' + art[s.anim].asset.frames}
-                  </span>
-                  {compare ? (
-                    <span className="compareStatus">
-                      {s.halted ? 'Stopped' : s.bricks.length ? 'Brick placed' : 'No brick'} · {number(s.x)},{' '}
-                      {number(s.y)}
-                    </span>
-                  ) : (
-                    <span className="stageStatus">{status}</span>
-                  )}
-                </>
-              )
-              return compare ? (
-                <button
-                  key={p.version}
-                  className="skillViewport"
-                  aria-pressed={p === program}
-                  onClick={() => choose(p, true)}
-                >
-                  {preview}
-                </button>
-              ) : (
-                <div className="skillViewport" key={p.version}>
-                  {preview}
-                </div>
-              )
-            })}
-          </div>
-          {compare && (
-            <div className="versionLanes">
-              {builder.map((p, i) => (
-                <div key={p.version} className="versionLane">
-                  <button onClick={() => choose(p, true)} aria-pressed={p === program}>
-                    {p.version}
-                  </button>
-                  <div>
-                    {p.events.map((ev) => {
-                      const next = p.events.find((e) => e.at > ev.at)?.at ?? 1
-                      const title =
-                        percent(ev.at) +
-                        ' · ' +
-                        ev.ops.map((o) => operations[o.value] || labels[o.key]).join(', ')
-                      return (
-                        <button
-                          key={ev.line}
-                          className={ev.at <= states[i].time ? 'passed' : ''}
-                          title={title}
-                          aria-label={p.version + ' at ' + title}
-                          onClick={() => {
-                            choose(p, true)
-                            seek(ev.at)
-                          }}
-                          style={{
-                            left: percent(ev.at),
-                            width: 'min(16px, max(4px, ' + percent(next - ev.at) + '))',
-                          }}
-                        />
-                      )
-                    })}
-                    <i style={{ left: percent(clock) }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          <Transport
-            {...{
-              times,
-              restart,
-              frameCount: frames,
-              clock,
-              seek,
-              end,
-              playing,
-              setPlaying,
-              loop,
-              setLoop,
-              speed,
-              setSpeed,
-            }}
-          />
-          <div className="readouts">
-            <span>
-              Position
-              <b>
-                {number(state.x)}, {number(state.y)}
-              </b>
-            </span>
-            <span>
-              Graphic offset<b>{state.offset.join(', ')}</b>
-            </span>
-            <span>
-              Hotspot<b>{program.hotspot.join(', ')}</b>
-            </span>
-            <span>
-              {building ? 'Bricks' : 'Regions cut'}
-              <b>{building ? state.bricks.length : state.cuts.length}</b>
-            </span>
-          </div>
-        </div>
-        {compare && (
-          <Comparison
-            clock={clock}
-            variants={builder}
-            active={program}
-            pick={(p) => choose(p, true)}
-            seek={seek}
-          />
-        )}
-        <Trace
-          {...{
-            program,
-            state,
-            seek,
-            mode,
-            changeMode: (m) => {
-              if (m === 'edit') setPlaying(false)
-              changeMode(m)
-            },
-            apply,
+      {level && (
+        <LevelTerrain
+          key={level.code}
+          {...{ levels, level, start, map, state }}
+          error={loaded?.error}
+          showRegions={controls.showRegions}
+          toggleRegions={() => toggle({ ...controls, showRegions: !controls.showRegions })}
+          change={(id) => {
+            restart()
+            setCode(id)
+            setPosition(null)
+          }}
+          place={(xy) => {
+            restart()
+            setPosition(xy)
           }}
         />
-      </div>
-      <div className="labBottom">
-        <div>
-          <strong>
-            {program.skill} · {program.version}
-          </strong>{' '}
-          <span>
-            Line {program.first} · {program.count} events
-          </span>
-          <p>
-            {program.edited
-              ? 'You are running a local copy. Open Edit to restore the disc version. '
-              : program.version !== 'Release'
-                ? 'Commented out on disc. Playback restores the outer comment layer only. '
-                : ''}
-            {!program.edited &&
-              (building
-                ? 'The developer note recommends 3.50001 to avoid getting stuck in a brick. The release actually moves 3.501 pixels up, compared with 3.5 in both drafts.'
-                : 'Each cut follows a RemoveLand command. Select an event to see the original coordinates.')}
-          </p>
+      )}
+      {(!level || map) && (
+        <div className={'scriptLayout ' + (compare ? 'comparing' : '')}>
+          <div className="scriptPanel playback">
+            <div className="stages">
+              {group.map((p, i) => {
+                const s = states[i]
+                const preview = (
+                  <>
+                    <SkillStage art={art} script={p} state={s} options={options} />
+                    <span className="stageTitle">
+                      {compare
+                        ? p.version
+                        : s.anim + ' · ' + (poseFrame(art, s) + 1) + ' / ' + art[s.anim].asset.frames}
+                    </span>
+                    {compare ? (
+                      <span className="compareStatus">
+                        {s.halted ? 'Stopped' : s.bricks.length ? 'Brick placed' : 'No brick'} · {number(s.x)}
+                        , {number(s.y)}
+                      </span>
+                    ) : (
+                      <span className="stageStatus">{status}</span>
+                    )}
+                  </>
+                )
+                return compare ? (
+                  <button
+                    key={p.version}
+                    className="skillViewport"
+                    aria-pressed={p === program}
+                    onClick={() => choose(p, true)}
+                  >
+                    {preview}
+                  </button>
+                ) : (
+                  <div className="skillViewport" key={p.version}>
+                    {preview}
+                  </div>
+                )
+              })}
+            </div>
+            {compare && (
+              <div className="versionLanes">
+                {builder.map((p, i) => (
+                  <div key={p.version} className="versionLane">
+                    <button onClick={() => choose(p, true)} aria-pressed={p === program}>
+                      {p.version}
+                    </button>
+                    <div>
+                      {p.events.map((ev) => {
+                        const next = p.events.find((e) => e.at > ev.at)?.at ?? 1
+                        const title =
+                          percent(ev.at) +
+                          ' · ' +
+                          ev.ops.map((o) => operations[o.value] || labels[o.key]).join(', ')
+                        return (
+                          <button
+                            key={ev.line}
+                            className={ev.at <= states[i].time ? 'passed' : ''}
+                            title={title}
+                            aria-label={p.version + ' at ' + title}
+                            onClick={() => {
+                              choose(p, true)
+                              seek(ev.at)
+                            }}
+                            style={{
+                              left: percent(ev.at),
+                              width: 'min(16px, max(4px, ' + percent(next - ev.at) + '))',
+                            }}
+                          />
+                        )
+                      })}
+                      <i style={{ left: percent(clock) }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <Transport
+              {...{
+                times,
+                restart,
+                frameCount: frames,
+                clock,
+                seek,
+                end,
+                playing,
+                setPlaying,
+                loop,
+                setLoop,
+                speed,
+                setSpeed,
+              }}
+            />
+            {map && (
+              <div className="probeRow">
+                <span>
+                  Last check ·{' '}
+                  {probe.kind === 'start'
+                    ? 'Start'
+                    : probe.kind === 'repeat'
+                      ? 'Cycle end'
+                      : percent(probe.at)}
+                </span>
+                <span>
+                  Contact <b>{probe.contact?.join(', ') ?? 'None'}</b>
+                </span>
+                <span>
+                  Support <b>{probe.support?.join(', ') ?? 'None'}</b>
+                </span>
+              </div>
+            )}
+            <div className="readouts">
+              <span>
+                {map ? 'Map position' : 'Position'}
+                <b>
+                  {map ? number(start[0] + state.x) : number(state.x)},{' '}
+                  {map ? number(start[1] - state.y) : number(state.y)}
+                </b>
+              </span>
+              <span>
+                Graphic offset<b>{state.offset.join(', ')}</b>
+              </span>
+              <span>
+                Hotspot<b>{program.hotspot.join(', ')}</b>
+              </span>
+              <span>
+                {building ? 'Bricks' : 'Regions cut'}
+                <b>{building ? state.bricks.length : state.cuts.length}</b>
+              </span>
+            </div>
+          </div>
+          {compare && (
+            <Comparison
+              clock={clock}
+              variants={builder}
+              active={program}
+              pick={(p) => choose(p, true)}
+              seek={seek}
+            />
+          )}
+          <Trace
+            {...{
+              program,
+              state,
+              seek,
+              mode,
+              changeMode: (m) => {
+                if (m === 'edit') setPlaying(false)
+                changeMode(m)
+              },
+              apply,
+            }}
+          />
         </div>
-        <div className="scriptExports">
-          <button
-            className="control"
-            title="Download the selected execution trace through the current event"
-            onClick={() => saveTrace(program, state, options)}
-          >
-            <Download />
-            Trace JSON
-          </button>
-          <a
-            className="control"
-            href={'data:text/plain;charset=utf-8,' + encodeURIComponent(program.source)}
-            download={revision(program) + '.txt'}
-          >
-            <Download />
-            Script
-          </a>
+      )}
+      {(!level || map) && (
+        <div className="labBottom">
+          <div>
+            <strong>
+              {program.skill} · {program.version}
+            </strong>{' '}
+            <span>
+              Line {program.first} · {program.count} events
+            </span>
+            <p>
+              {program.edited
+                ? 'You are running a local copy. Open Edit to restore the disc version. '
+                : program.version !== 'Release'
+                  ? 'Commented out on disc. Playback restores the outer comment layer only. '
+                  : ''}
+              {!program.edited &&
+                (building
+                  ? 'The developer note recommends 3.50001 to avoid getting stuck in a brick. The release actually moves 3.501 pixels up, compared with 3.5 in both drafts.'
+                  : 'Each cut follows a RemoveLand command. Select an event to see the original coordinates.')}
+            </p>
+          </div>
+          <div className="scriptExports">
+            <button
+              className="control"
+              title="Download the selected execution trace through the current event"
+              onClick={() => saveTrace(program, state, options)}
+            >
+              <Download />
+              Trace JSON
+            </button>
+            <a
+              className="control"
+              href={'data:text/plain;charset=utf-8,' + encodeURIComponent(program.source)}
+              download={revision(program) + '.txt'}
+            >
+              <Download />
+              Script
+            </a>
+          </div>
         </div>
-      </div>
+      )}
       <details>
         <summary>How the interpreter works</summary>
         <p>
+          Last check reports the first solid pixel in the hotspot and the first supporting pixel below the
+          actor. These coordinates refer to the level at the time of the check.
+        </p>
+        <p>
+          Choose ISO level under Terrain to use the original PAW pixels. The initial start is the first
+          surface below the selected entrance. Click the map to move, or enter exact X and Y coordinates from
+          the top left. The green marker follows the lemming. Blue regions mark indestructible material. Gold
+          arrows show the permitted horizontal direction. Skills can be tested even if the level supplies
+          none.
+        </p>
+        <p>
           Click a trace row or source line to seek. Left and right arrows step through events. Cycle jumps to
           the same phase of another cycle. The repeat button carries terrain and position forward for up to 13
-          cycles. Restart returns to the first cycle. Trace JSON includes previous cycles.
+          cycles on test ground and farther on ISO terrain. Restart returns to the first cycle. Trace JSON
+          includes previous cycles.
         </p>
         <p>
           The PSP loader truncates times to whole percentages. The interpreter moves, removes land, checks the
@@ -871,11 +971,10 @@ export function ScriptInspector({ list, initial, open }) {
           hotspot with the event’s graphic offset. Grid spacing is five pixels. Orange marks edits.
         </p>
         <p>
-          The test ground uses a Fun 01 texture. The ground shape, support distance, pose alignment and
-          wall-clock timing are approximations. The viewer simulates terrain checks, without the game’s other
-          characters, objects or level physics. Assume pass and Fail first hotspot override terrain checks.
-          Brick limits still apply. The selected Builder plays warning sounds on bricks 10–12 when sound is
-          enabled.
+          The test ground uses a Fun 01 texture. The test surface shape, pose alignment and wall-clock timing
+          are approximations. The viewer simulates terrain checks, without other lemmings, traps or subsequent
+          walking and falling states. Assume pass and Fail first hotspot override terrain checks. Brick limits
+          still apply. The selected Builder plays warning sounds on bricks 10–12 when sound is enabled.
         </p>
         <a href={url(original, 'raw')} download>
           Download the complete original file <Download />

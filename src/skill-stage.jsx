@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { paintPose } from './clip'
+import { drawRegions } from './level-terrain'
 import { scene } from './art'
 import { url } from './util'
 
@@ -19,7 +20,7 @@ const clips = {
   EffectMining: 'Lemming Mining Earth · Go',
 }
 
-export function useSkillArt(list) {
+export function useSkillArt(list, theme = 'Earth') {
   const [art, set] = useState(null)
   useEffect(() => {
     const ctrl = new AbortController()
@@ -43,7 +44,7 @@ export function useSkillArt(list) {
       const earth = image(list.find((a) => a.code === 'fun001').id)
       const entries = await Promise.all(
         Object.entries(clips).map(async ([key, name]) => {
-          const a = list.find((a) => a.group === 'Clips' && a.name === name)
+          const a = list.find((a) => a.group === 'Clips' && a.name === name.replace('Earth', theme))
           const [img, data] = await Promise.all([
             image(a.sheet),
             fetch(url(a, 'motion'), { signal: ctrl.signal }).then((r) => r.json()),
@@ -61,7 +62,7 @@ export function useSkillArt(list) {
         if (!ctrl.signal.aborted) set({ error: true })
       })
     return () => ctrl.abort()
-  }, [list])
+  }, [list, theme])
   return art
 }
 
@@ -105,12 +106,15 @@ function paint(ctx, ground, art, script, state, options) {
   g.setTransform(S, 0, 0, S, S * ox, S * oy)
   g.clearRect(-ox, -oy, W, H)
   g.imageSmoothingEnabled = false
-  g.save()
-  g.beginPath()
-  for (const [x, y, r, b] of state.base) g.rect(x, y, r - x, b - y)
-  g.clip()
-  g.drawImage(art.earth, 540, 405, W, H, -ox, -oy, W, H)
-  g.restore()
+  if (state.level) g.drawImage(options.map.canvas, -options.start[0], -options.start[1])
+  else {
+    g.save()
+    g.beginPath()
+    for (const [x, y, r, b] of state.base) g.rect(x, y, r - x, b - y)
+    g.clip()
+    g.drawImage(art.earth, 540, 405, W, H, -ox, -oy, W, H)
+    g.restore()
+  }
   const { img, data } = art.brick
   const [u, v, w, h] = data.tiles[data.nodes.find((n) => n.name === 'Brick').tile]
   for (const {
@@ -132,6 +136,12 @@ function paint(ctx, ground, art, script, state, options) {
     else g.clearRect(x, y, r - x, b - y)
   }
   ctx.drawImage(ground, -ox, -oy, W, H)
+  if (state.level && options.showRegions) {
+    ctx.save()
+    ctx.translate(-options.start[0], -options.start[1])
+    drawRegions(ctx, options.map, false)
+    ctx.restore()
+  }
   if (options.grid) {
     ctx.fillStyle = '#ffffff25'
     for (let x = -5 * Math.floor(ox / 5); x < W - ox; x += 5) ctx.fillRect(x, -oy, 0.1, H)

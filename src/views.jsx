@@ -500,7 +500,14 @@ export function Detail({ a, close, saved, toggle, index, total, next, related, o
           </div>
         )}
         {hasImage && <ImageViewer a={a} />}
-        {level && <LevelInfo a={a} />}
+        {level && (
+          <>
+            <button className="control primary" onClick={() => openScript('digger/' + a.code)}>
+              Run scripts on this level <ArrowRight />
+            </button>
+            <LevelInfo a={a} />
+          </>
+        )}
         {a.group === 'Clips' && <Clip asset={a} large />}
         {a.group === 'Movies' && (
           <video controls playsInline src={url(a, 'movie')} poster={url(a, 'poster')} />
