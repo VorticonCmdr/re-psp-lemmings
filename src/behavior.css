@@ -1,0 +1,255 @@
+.behavior {
+  padding: 24px 0 42px;
+  font-size: 13px;
+}
+.bhHeading,
+.bhRow,
+.bhStatus,
+.bhConfig label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bhHeading {
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.bhHeading h2 {
+  margin: 0;
+  font-size: 23px;
+}
+.bhGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(285px, 25vw, 340px);
+  gap: 16px;
+  align-items: start;
+}
+.bhScreen,
+.bhSide {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.bhScreen canvas {
+  display: block;
+  width: 100%;
+  height: clamp(225px, 34vh, 430px);
+  touch-action: none;
+  cursor: crosshair;
+  background: radial-gradient(ellipse at bottom, #233353, transparent 90%), #0d101c;
+}
+.bhStatus,
+.bhRow {
+  padding: 10px 12px;
+}
+.bhStatus {
+  gap: 6px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.bhStatus strong,
+.bhLog b,
+.bhSkills b {
+  color: #b8ff6d;
+}
+.bhStatus b,
+.bhStatus output {
+  color: white;
+  font-family: var(--mono);
+}
+.bhStatus output,
+.bhGap {
+  margin-left: auto;
+}
+.bhRow button,
+.bhSkills button,
+.behavior select {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #383a46;
+  border-radius: 7px;
+  min-height: 32px;
+  background: #23252e;
+  color: #e6e8ed;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.behavior select {
+  max-width: 100%;
+  background: #111219;
+  min-width: 0;
+}
+.bhHeading select {
+  height: 40px;
+  font-size: 15px;
+  background: #1a1b22;
+}
+.bhRow button:hover:enabled,
+.bhSkills button:hover:enabled {
+  border-color: #b8ff6d;
+}
+.bhRow button[aria-pressed='true'] {
+  color: #b8ff6d;
+  background: #293626;
+  border-color: #526c42;
+}
+.bhRow .bhPlay {
+  background: #b8ff6d;
+  color: #181d14;
+}
+.behavior button:disabled {
+  opacity: 0.43;
+  cursor: default;
+}
+.bhRow svg {
+  width: 15px;
+  height: 15px;
+}
+.bhRow input[type='range'] {
+  width: 85px;
+  min-width: 0;
+  accent-color: #b8ff6d;
+}
+.bhTransport input {
+  flex: 1;
+}
+.bhTransport span,
+.bhConfig label {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.bhTransport,
+.bhConfig,
+.bhEvents {
+  border-top: 1px solid var(--line);
+}
+.bhTransport {
+  padding-bottom: 0;
+}
+.bhSkills {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px 12px 0;
+}
+.bhSkills button {
+  flex-direction: column;
+  font-size: 11px;
+  padding: 8px 0;
+}
+.bhSkills b {
+  font: 600 16px var(--mono);
+}
+.behavior p,
+.bhLog small,
+.bhSide dt,
+.bhLog time {
+  color: var(--muted);
+  font-size: 12px;
+}
+.behavior p {
+  line-height: 1.55;
+}
+.bhGrid p {
+  margin: 10px 13px;
+}
+.bhSide > select {
+  margin: 0 12px;
+  width: calc(100% - 24px);
+}
+.bhSide dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 9px;
+  margin: 16px;
+}
+.bhSide dd {
+  margin: 0;
+  font: 12px var(--mono);
+  text-align: right;
+}
+.bhLog {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.bhLog button {
+  display: grid;
+  grid-template-columns: 64px 32px minmax(0, 1fr);
+  text-align: left;
+  padding: 8px 12px;
+  width: 100%;
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+}
+.bhLog button:hover {
+  background: #282b34;
+}
+.bhLog small {
+  display: block;
+  margin-top: 3px;
+}
+.bhLog time,
+.bhLog b {
+  font-family: var(--mono);
+}
+@media (max-width: 970px) {
+  .bhGrid {
+    grid-template-columns: 100%;
+  }
+}
+@media (max-width: 650px) {
+  .bhSkills {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .bhTransport input[type='range'] {
+    order: 4;
+    flex-basis: 100%;
+  }
+  .bhHeading select {
+    width: 100%;
+  }
+  .bhRow {
+    gap: 5px;
+  }
+  .bhGap {
+    margin-left: 0;
+  }
+}
+.behavior .bhWarning {
+  color: #ffd277;
+}
+.bhLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.bhLegend span:before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 5px;
+  background: #65e8ff;
+}
+.bhLegend span:nth-child(2):before {
+  background: #ff967f;
+}
+.bhLegend span:nth-child(3):before {
+  background: #97baff;
+}
+.bhLegend span:nth-child(4):before {
+  background: #ffd277;
+}
+.bhLegend span:nth-child(5):before {
+  background: #ffb76a;
+}
+.bhLegend span:nth-child(6):before {
+  background: #fff477;
+}

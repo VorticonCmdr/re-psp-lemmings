@@ -95,7 +95,7 @@ function metadata(image, level, objects, layers) {
   return { canvas, pixels }
 }
 
-async function loadAsset(a, signal) {
+export async function loadAsset(a, signal) {
   if (a.group === 'Models') return { mesh: await loadModel(a, signal) }
   const img = new Image()
   img.src = url({ id: a.sheet }, 'image')
@@ -106,7 +106,7 @@ async function loadAsset(a, signal) {
   return { img, data }
 }
 
-function drawItem(g, art, item, elapsed) {
+export function drawItem(g, art, item, elapsed) {
   g.save()
   g.translate(item.x, item.y)
   const scale = item.scale ?? 1

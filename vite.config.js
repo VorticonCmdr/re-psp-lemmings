@@ -29,8 +29,11 @@ function configure(server) {
       case 'audio':
       case 'raw':
         return h[kind]()
+      case 'behavior':
+        return Buffer.from(await h.behavior())
       case 'text':
       case 'motion':
+      case 'world':
       case 'mesh':
       case 'palette':
       case 'records':
@@ -70,6 +73,8 @@ function configure(server) {
       records: 'application/json',
       record: 'application/octet-stream',
       motion: 'application/json',
+      world: 'application/json',
+      behavior: 'application/json',
       mesh: 'application/json',
       text: 'text/plain; charset=utf-8',
       palette: 'text/plain',

@@ -3,6 +3,8 @@ import { openDisc } from './disc.js'
 import { archive, cursor, textures, textureImage, levelImage, miniature, meshes, meshView } from './images.js'
 import { recordIndex } from './records.js'
 import { discover } from './finds.js'
+import { behavior } from './behavior.js'
+import { worlds } from './worlds.js'
 import { clips } from './clips.js'
 import { sounds, effect, transcode } from './media.js'
 
@@ -269,12 +271,28 @@ export function catalog(path) {
       const previews = Object.fromEntries(
         list.filter((x) => x.recordId && x.path === f.name).map((x) => [x.recordId, x.id]),
       )
+      const graphs =
+        ext === 'BDL'
+          ? worlds(f, (id) =>
+              list.find((a) => a.path === f.name && a.recordId === id && a.group === 'Models'),
+            )
+          : []
       const indexed = ['XOM', 'BDL', 'SBK'].includes(ext)
       add(
         f,
         'Data',
-        { name: basename(f.name), category, indexed, previews },
-        { text: () => metadata(f), ...(indexed ? recordIndex([f]) : {}) },
+        {
+          name: basename(f.name),
+          category,
+          indexed,
+          previews,
+          worlds: graphs.map(({ name, source, descriptor }) => ({ name, source, descriptor })),
+        },
+        {
+          world: (index) => JSON.stringify(graphs[index]),
+          text: () => metadata(f),
+          ...(indexed ? recordIndex([f]) : {}),
+        },
       )
     }
   }
@@ -291,6 +309,8 @@ export function catalog(path) {
     )
   }
   discover({ files, info, list, add, language, metadata })
+  const config = list.find((a) => a.group === 'Data' && a.path === 'Common/commondata.txt')
+  handlers[config.id].behavior = async () => JSON.stringify(await behavior(files, list, handlers))
   return { info, list, handlers }
 }
 function hex(bytes, start) {

@@ -32,6 +32,24 @@ Open the Network URL printed by Vite on a trusted LAN. Devices with access can r
 - Data includes language tables, configuration, scripts, bundle types and string tables. Files includes 214 ISO files and 217 ZIP members, including duplicate data and software components. Open a file to page through its bytes. ZIP offsets refer to local ZIP headers on the disc.
 - The separate team040 map and editor sheet are in Graphics under Terrain. The 19 sections in global.laf are exact copies of files already present elsewhere on the disc.
 
+## Simulation lab
+
+Open **Lab** or append `#lab` to the server URL to compare two runs on the same ISO level. The first example shows how assigning a single Digger changes Fun 01. Choose **Start**, set **Pause on…** to **A / B difference** and press Play to catch the first differing tick.
+
+Edit timed inputs, draw terrain, change physics or try either earlier Builder draft. **Open in lab** brings an existing Behavior run into the comparison. Save experiments locally or exchange JSON files. See [the simulation lab guide](LAB.md) for examples and controls.
+
+## Lemming behavior
+
+Open **Behavior** or choose **Simulate lemmings** in a level. Try `#behavior/fun001`, assign **Digger** to the first walker at the opening pause, then press **Follow** and Play. All ten can reach the exit. The speaker enables original disc sound effects.
+
+Run all eight skills against shared terrain, inspect individual actors, step through collisions and export a JSON trace. **Sandbox** allows manual drops with unlimited skills. See [the behavior reconstruction](BEHAVIOR.md) for experiments, executable offsets, tests and fidelity limits.
+
+## Scene explorer
+
+Open **Scenes** in a WebGL 2 browser, or use **View 3D background** from any of the 156 cataloged levels. Try `#scenes/Crystal` for moving water and fog, `#scenes/Roman/fun009` for a level composite, `#scenes/Permanent` for the skinned flag, or `#scenes/Loader` for the optional Game Sharing loading bar.
+
+Choose **INTRO** to follow the recorded camera and target, or **Free orbit** to look behind the scenery. Click an object or select an animated node, then expand its keys to seek. **Solo** isolates a branch and **Frame** moves the camera to it. **Show all** restores hidden nodes. Use **Graph JSON** for the source hierarchy, transforms, bindings and tracks. See [scene reconstruction](RENDERING.md#scene-reconstruction) for the evidence and limits.
+
 ## Script inspector
 
 Open **Scripts** or append `#scripts/compare` to the server URL for the three Builder versions together. Direct views include `#scripts/builder`, `#scripts/builder-1`, `#scripts/builder-2`, `#scripts/basher`, `#scripts/miner` and `#scripts/digger`. You can also launch the inspector from each skill in Data.

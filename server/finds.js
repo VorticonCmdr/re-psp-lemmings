@@ -2,6 +2,7 @@ import { programs } from '../shared/utility.js'
 import { recordIndex, records } from './records.js'
 import { basename } from 'node:path'
 import { archive, textures, textureImage, meshes, meshView, batteryImage } from './images.js'
+import { worlds } from './worlds.js'
 import { clips } from './clips.js'
 import { regions, scenes } from './scenes.js'
 import { hash, sharePackages } from './share.js'
@@ -228,6 +229,7 @@ export function discover({ files, info, list, add, language, metadata }) {
       p.samples.map((s) => s.name).join(' · '),
       '',
     ]
+    const graphs = []
     for (const b of p.bundles) {
       const tex = textures(b),
         geo = meshes(b),
@@ -308,6 +310,28 @@ export function discover({ files, info, list, add, language, metadata }) {
         remember(models.get(key), p)
         lines.push('  Mesh ' + m.id + ' → ' + models.get(key).name)
       }
+      // All three share packages carry the same loader geometry and motion.
+      // Use the first package's own IDs for its hierarchy.
+      if (p.number === 1 && pack === 'MainGame') {
+        graphs.push(
+          ...worlds(
+            b,
+            (id) => {
+              const m = geo.find((item) => item.id === id)
+              const model = models.get(meshKey(m))
+              if (m.material.shapeId === model.material.shapeId) return model
+              // Geometry deduplication does not preserve alternate UVs or shaders.
+              const image = images.get(identity(tex.find((t) => t.id === m.material.texture)))
+              return {
+                ...model,
+                material: m.material,
+                variant: { uv: m.uv, colors: m.colors, image: image.id },
+              }
+            },
+            'Loader',
+          ),
+        )
+      }
       for (const m of anim) {
         if (!paper.has(clipKey(m))) throw Error('New paper clip in ' + f.name)
         lines.push('  ' + m.source + ' / ' + m.clip.name + ' · matching animation')
@@ -329,6 +353,7 @@ export function discover({ files, info, list, add, language, metadata }) {
         name: source + ' · ' + p.code,
         indexed: true,
         source: 'Embedded package inventory',
+        worlds: graphs.map(({ name, source, descriptor }) => ({ name, source, descriptor })),
         format: 'PBP',
         link: level.id,
         note:
@@ -338,7 +363,11 @@ export function discover({ files, info, list, add, language, metadata }) {
           p.samples.length +
           ' populated sound entries match existing samples. The other sound headers have zero length.',
       },
-      { text: () => lines.join('\n'), ...recordIndex([...p.bundles, p.lang, p.bank]) },
+      {
+        world: (index) => JSON.stringify(graphs[index]),
+        text: () => lines.join('\n'),
+        ...recordIndex([...p.bundles, p.lang, p.bank]),
+      },
     )
     if (!discoveries.has(hash(p.lang.read()))) {
       const entries = language(p.lang)

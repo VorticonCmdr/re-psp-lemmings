@@ -387,6 +387,8 @@ export function Detail({
   next,
   related,
   openScript,
+  openScene,
+  openBehavior,
 }) {
   const level = a.group === 'Levels',
     hasImage = level || a.group === 'Graphics' || a.format === 'STE'
@@ -463,6 +465,12 @@ export function Detail({
           <>
             <button className="control primary" onClick={() => openScript('digger/' + a.code)}>
               Run scripts on this level <ArrowRight />
+            </button>
+            <button className="control" style={{ marginLeft: 8 }} onClick={openScene}>
+              View 3D background <ArrowRight />
+            </button>
+            <button className="control" style={{ marginLeft: 8 }} onClick={openBehavior}>
+              Simulate lemmings <ArrowRight />
             </button>
             <LevelInfo a={a} />
           </>

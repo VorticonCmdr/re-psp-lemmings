@@ -1,0 +1,315 @@
+.worldView {
+  padding: 24px 0 50px;
+}
+.worldHeading,
+.worldBar,
+.worldStats,
+.worldNode,
+.worldFilter,
+.settings label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.worldHeading {
+  justify-content: space-between;
+  margin-bottom: 20px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.worldHeading h2 {
+  margin: 0 0 5px;
+  font-size: 23px;
+}
+.worldView small,
+.worldView p,
+.worldStats,
+.worldInspect {
+  font-size: 12px;
+  color: var(--muted);
+}
+.worldHeading small {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+.worldView select,
+.worldFilter {
+  color: #e6e8ed;
+  background: #111219;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid #383a46;
+  border-radius: 7px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 12px;
+}
+.worldHeading select {
+  height: 40px;
+  width: 242px;
+  font-size: 15px;
+  background: #1a1b22;
+}
+.worldGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(285px, 25vw, 350px);
+  gap: 18px;
+  align-items: start;
+}
+.worldGrid.wideWorld {
+  grid-template-columns: 100%;
+}
+.worldMain,
+.worldSide {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+.worldBar,
+.worldStats {
+  flex-wrap: wrap;
+  padding: 10px 12px;
+}
+.worldBar button,
+.worldStats button {
+  padding: 0 8px;
+  min-width: 30px;
+  height: 32px;
+  color: #c5c6d1;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 12px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.worldBar button:hover,
+.worldNode button:hover,
+.worldStats button:hover {
+  color: white;
+  background: #323440;
+}
+.worldBar button[aria-pressed='true'] {
+  color: var(--green);
+  background: #253121;
+  border-color: #485f38;
+}
+.worldBar svg,
+.worldStats svg,
+.worldSide svg {
+  width: 15px;
+  height: 15px;
+}
+.worldBar select[aria-label='Scene shading'] {
+  margin-left: auto;
+}
+.worldStage {
+  position: relative;
+  aspect-ratio: 480/272;
+  overflow: hidden;
+  background: #0b0d13;
+}
+.worldStage canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+}
+.worldStage .worldTerrain {
+  position: absolute;
+  height: 100%;
+  width: auto;
+  top: 0;
+  pointer-events: none;
+}
+.worldStage span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--muted);
+}
+.worldBar .worldPlay {
+  background: var(--green);
+  color: #182114;
+}
+.worldBar input[type='range'] {
+  accent-color: var(--green);
+  min-width: 0;
+  width: 95px;
+  cursor: pointer;
+}
+.sequence input[type='range'] {
+  flex: 1;
+}
+.sequence output,
+.worldInspect output {
+  font: 12px var(--mono);
+  color: #e0e1e9;
+}
+.sequence output {
+  min-width: 120px;
+  text-align: right;
+}
+.settings {
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: #ced0d8;
+  gap: 16px;
+}
+.settings select {
+  flex: 1;
+  min-width: min(100%, 160px);
+}
+.worldGrid p {
+  margin: 3px 14px 14px;
+  line-height: 1.55;
+}
+.worldStats {
+  border-top: 1px solid var(--line);
+  gap: 12px;
+}
+.worldStats button,
+.worldSide .worldBar strong + button {
+  margin-left: auto;
+  color: var(--green);
+}
+.worldFilter {
+  margin: 0 12px 10px;
+  color: var(--muted);
+}
+.worldFilter input {
+  border: none;
+  background: none;
+  width: 100%;
+  min-width: 0;
+}
+.worldTree {
+  overflow: auto;
+  max-height: clamp(245px, 40vh, 460px);
+  border-block: 1px solid var(--line);
+  background: #15161e;
+  padding: 5px 8px;
+  scrollbar-width: thin;
+  margin-bottom: 12px;
+}
+.worldNode {
+  height: 30px;
+  gap: 3px;
+  color: #bec1cf;
+  border-radius: 6px;
+}
+.worldNode[aria-current='true'] {
+  background: #293724;
+  color: var(--green);
+}
+.worldNode button {
+  height: 26px;
+  min-width: 20px;
+  border-radius: 4px;
+}
+.worldNode small {
+  font: 10px var(--mono);
+  padding-right: 5px;
+}
+.worldNode .nodeName {
+  text-align: left;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+  font-size: 12px;
+  padding: 0 3px;
+}
+.worldInspect {
+  padding: 0 13px 10px;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+}
+.worldInspect strong {
+  display: block;
+  color: white;
+  font-size: 14px;
+}
+.worldInspect .worldBar {
+  padding: 8px 0 0;
+}
+.worldInspect summary {
+  cursor: pointer;
+  color: var(--green);
+}
+@media (max-width: 980px) {
+  .worldGrid {
+    grid-template-columns: 100%;
+  }
+  .worldTree {
+    max-height: 270px;
+  }
+  .worldBar select[aria-label='Scene shading'] {
+    margin-left: 0;
+  }
+}
+@media (max-width: 670px) {
+  .worldHeading select {
+    width: 100%;
+  }
+  .sequence input[type='range'] {
+    order: 4;
+    flex-basis: 100%;
+  }
+  .sequence output {
+    min-width: 0;
+    text-align: left;
+    flex: 1;
+  }
+  .worldBar,
+  .worldStats {
+    gap: 6px;
+    padding: 8px;
+  }
+  .worldStats button {
+    margin-left: 0;
+  }
+  .worldView .settings {
+    gap: 10px;
+  }
+  .settings input[type='range'] {
+    width: 75px;
+  }
+}
+.worldSide .trackTargets {
+  margin: 0 12px 10px;
+  width: calc(100% - 24px);
+}
+.trackMark {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  margin: 0 4px;
+  transform: rotate(45deg);
+  background: var(--green);
+}
+.worldKeys > div {
+  max-height: 172px;
+  overflow: auto;
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.worldKeys button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font: 12px var(--mono);
+  padding: 4px 0;
+}
+.worldKeys button:hover {
+  color: var(--green);
+}
+.worldKeys strong {
+  font-size: 12px;
+}

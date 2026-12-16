@@ -159,11 +159,13 @@ export function meshes(file) {
       material = materials.get(id)
     if (!material || count * stride !== length || !!material.texture !== !!b[19])
       throw Error('Unknown geometry layout in ' + file.name + ' #' + id)
+    const weights = material.skinned ? [] : undefined
     const vertices = [],
       colors = [],
       uv = []
     for (let j = 0; j < count; j++) {
       const at = r.offset + j * stride
+      if (weights) weights.push(Array.from({ length: 5 }, (_, i) => b.readFloatLE(at + 4 * i)))
       vertices.push(
         [0, 1, 2].map((axis) =>
           b[7] === 1
@@ -190,7 +192,7 @@ export function meshes(file) {
       const [a, c, d] = ids.map((idx) => vertices[idx].join())
       if (a !== c && a !== d && c !== d) triangles.push(ids)
     }
-    out.push({ raw: b, id, vertices, triangles, material, colors, uv, strip })
+    out.push({ raw: b, id, vertices, triangles, material, colors, uv, strip, weights })
   })
   return out
 }
@@ -203,7 +205,8 @@ export function meshView(m, image) {
       keywords: [m.material.name, m.material.shaderName, image?.source].join(' '),
       primitive: m.strip ? 'Triangle strip' : 'Triangle list',
     },
-    mesh: () => JSON.stringify({ v: m.vertices, t: m.triangles, colors: m.colors, uv: m.uv }),
+    mesh: () =>
+      JSON.stringify({ v: m.vertices, t: m.triangles, colors: m.colors, uv: m.uv, weights: m.weights }),
   }
 }
 

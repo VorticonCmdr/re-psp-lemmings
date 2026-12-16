@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Search,
+  Orbit,
+  FlaskConical,
   Compass,
   CodeXml,
   Bookmark,
@@ -40,7 +42,19 @@ import { Clip } from './clip'
 import { Detail, Mesh, Modal, AudioPlayer } from './views'
 import { url, stamp, bytes, rank, groups, isAudio } from './util'
 
+const Laboratory = React.lazy(() => import('./laboratory.jsx'))
+const Behavior = React.lazy(() => import('./behavior.jsx'))
+const SceneExplorer = React.lazy(() => import('./scenes.jsx'))
+function routeGroup() {
+  if (location.hash.startsWith('#lab')) return 'Lab'
+  if (location.hash.startsWith('#behavior')) return 'Behavior'
+  if (location.hash.startsWith('#scenes')) return 'Scenes'
+  return location.hash.startsWith('#scripts') ? 'Scripts' : location.hash === '#finds' ? 'Finds' : 'Levels'
+}
 const icons = {
+  Lab: FlaskConical,
+  Behavior: Users,
+  Scenes: Orbit,
   Levels: Layers3,
   Finds: Compass,
   Scripts: CodeXml,
@@ -171,9 +185,7 @@ function Card({ finds, a, open, saved, toggle, playing, play }) {
   )
 }
 function App({ info, list }) {
-  const [group, setGroup] = useState(
-      location.hash.startsWith('#scripts') ? 'Scripts' : location.hash === '#finds' ? 'Finds' : 'Levels',
-    ),
+  const [group, setGroup] = useState(routeGroup()),
     [filter, setFilter] = useState(''),
     [theme, setTheme] = useState(''),
     [sort, setSort] = useState('')
@@ -182,6 +194,7 @@ function App({ info, list }) {
     [saved, setSaved] = useState(
       () => new Set(JSON.parse(localStorage.getItem('saved:' + info.serial) || '[]')),
     )
+  const [labInput, setLabInput] = useState(null)
   const [bookmarks, setBookmarks] = useState(false),
     [selected, select] = useState(null),
     [source, setSource] = useState(false)
@@ -199,6 +212,12 @@ function App({ info, list }) {
   const counts = Object.groupBy(list, (x) => x.group)
   counts.Finds = list.filter((x) => x.finding)
   counts.Scripts = list.flatMap((a) => a.programs || [])
+  counts.Scenes = list.flatMap((a) => a.worlds || [])
+  counts.Lab = counts.Levels
+  const lab = category === 'Lab'
+  counts.Behavior = counts.Levels
+  const behavior = category === 'Behavior'
+  const scenes = category === 'Scenes'
   const scripts = category === 'Scripts'
   const finds = category === 'Finds'
   const filters = levels
@@ -287,12 +306,21 @@ function App({ info, list }) {
     setSort('')
     setLimit(36)
   }
-  function change(g, skill = '') {
+  function openLab(value) {
+    setLabInput(value)
+    change('Lab', value.level + '/trial')
+  }
+  function change(g, detail = '') {
     reset()
-    const hash = g === 'Scripts' ? '#scripts' + (skill ? '/' + skill : '') : g === 'Finds' ? '#finds' : ''
+    const sections = ['Lab', 'Behavior', 'Scenes', 'Scripts']
+    const hash = sections.includes(g)
+      ? '#' + g.toLowerCase() + (detail ? '/' + detail : '')
+      : g === 'Finds'
+        ? '#finds'
+        : ''
     history.replaceState(null, '', location.pathname + location.search + hash)
     setRoute(hash)
-    if (g === 'Scripts' || group === 'Scripts') scrollTo(0, 0)
+    if (sections.includes(g) || sections.includes(group)) scrollTo(0, 0)
     if (g === 'Scripts') setTrack(null)
     setGroup(g)
     setQuery('')
@@ -303,9 +331,7 @@ function App({ info, list }) {
   useEffect(() => {
     function navigate() {
       setRoute(location.hash)
-      setGroup(
-        location.hash.startsWith('#scripts') ? 'Scripts' : location.hash === '#finds' ? 'Finds' : 'Levels',
-      )
+      setGroup(routeGroup())
       setQuery('')
       setBookmarks(false)
       select(null)
@@ -427,7 +453,7 @@ function App({ info, list }) {
         </div>
       </header>
       <main className="wrap">
-        {!mixed && !scripts && <Banner info={info} />}
+        {!mixed && !scripts && !scenes && !behavior && !lab && <Banner info={info} />}
         {mixed ? (
           <div className="mixed">
             <h2>{bookmarks ? 'Saved assets' : 'Search results'}</h2>
@@ -438,7 +464,7 @@ function App({ info, list }) {
           </div>
         ) : (
           <nav aria-label="Asset categories">
-            {['Levels', 'Finds', 'Scripts', ...groups.slice(1)].map((g) => {
+            {['Levels', 'Scenes', 'Behavior', 'Lab', 'Finds', 'Scripts', ...groups.slice(1)].map((g) => {
               const Icon = icons[g]
               return (
                 <button
@@ -458,7 +484,19 @@ function App({ info, list }) {
             })}
           </nav>
         )}
-        {scripts ? (
+        {lab ? (
+          <React.Suspense fallback={<p>Loading simulation lab…</p>}>
+            <Laboratory list={list} route={route} input={labInput} open={openLab} />
+          </React.Suspense>
+        ) : behavior ? (
+          <React.Suspense fallback={<p>Loading behavior viewer…</p>}>
+            <Behavior list={list} route={route} openLab={openLab} />
+          </React.Suspense>
+        ) : scenes ? (
+          <React.Suspense fallback={<p>Loading 3D viewer…</p>}>
+            <SceneExplorer list={list} open={inspect} route={route} />
+          </React.Suspense>
+        ) : scripts ? (
           <ScriptInspector key={route} list={list} initial={location.hash.split('/')[1]} open={inspect} />
         ) : (
           <>
@@ -596,6 +634,14 @@ function App({ info, list }) {
           a={selected}
           list={list}
           placeModel={(id, pending) => select({ ...list[id], pending })}
+          openBehavior={() => {
+            select(null)
+            change('Behavior', selected.code)
+          }}
+          openScene={() => {
+            select(null)
+            change('Scenes', selected.theme + '/' + selected.code)
+          }}
           openScript={(skill) => {
             select(null)
             change('Scripts', skill)

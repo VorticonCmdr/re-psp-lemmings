@@ -2,6 +2,8 @@ import { decodeTerrain, solidAt, surface, materialAt } from '../shared/terrain.j
 import { replay, editProgram, UtilityInterpreter } from '../shared/utility.js'
 import { objectsFor } from '../shared/objects.js'
 import { renderModel } from '../src/model.js'
+import { hierarchy, localPose, sample, skinning } from '../src/world.js'
+import { Float32BufferAttribute } from 'three'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog } from '../server/catalog.js'
@@ -134,6 +136,106 @@ test('Level objects link to clips or liquid areas and retain their original boun
   }
   assert.deepEqual(all.find((o) => !o.clip).bounds, [170, 453, 1577, 511])
 })
+const worlds = group('Data').flatMap(
+  (a) => a.worlds?.map((w, i) => JSON.parse(handlers[a.id].world(i))) ?? [],
+)
+test('Scene descriptors reach every model, with the original hierarchy and shader variants', () => {
+  assert.equal(worlds.length, info.sharing ? 17 : 16)
+  const models = new Set()
+  let total = 0
+  for (const graph of worlds) {
+    const rig = hierarchy(graph)
+    assert.equal(rig.objects.size, graph.nodes.length)
+    total += graph.nodes.length
+    for (const node of graph.nodes) {
+      const o = rig.objects.get(node.id)
+      if (node.parent) assert.equal(o.parent, rig.objects.get(node.parent))
+      if (node.asset != null) {
+        const a = list[node.asset]
+        assert.equal(a.group, 'Models')
+        models.add(a.id)
+        if (node.variant) {
+          assert.equal(node.variant.uv.length, a.vertices)
+          assert.equal(list[node.variant.image].format, 'XImage')
+        } else assert.equal(node.name, a.material.name)
+      }
+      if (node.transform?.position) {
+        const rest = o.userData.rest.elements
+        const pose = localPose(node.transform).elements
+        assert.ok(
+          pose.every((v, i) => Math.abs(v - rest[i]) < 0.031),
+          node.path,
+        )
+      }
+    }
+  }
+  assert.equal(total, info.sharing ? 1241 : 1225)
+  assert.equal(models.size, group('Models').length)
+  if (info.sharing) {
+    const variants = worlds.find((g) => g.name === 'Loader').nodes.filter((n) => n.variant)
+    assert.equal(variants.length, 2)
+    assert.equal(list[variants[1].variant.image].name, 'Loader · gold gradient')
+  }
+})
+test('Scene tracks resolve, sample exact keys, respect wrap jumps and use recorded camera paths', () => {
+  let keys = 0,
+    tracks = 0,
+    jumps = 0
+  for (const graph of worlds) {
+    const rig = hierarchy(graph)
+    if (graph.name === 'Background') {
+      const choice = rig.choices.find((c) => c.name === 'INTRO')
+      const first = rig.camera(choice, 0),
+        last = rig.camera(choice, choice.duration)
+      // The front-end camera returns to its starting point after 30 seconds.
+      assert.ok(first.eye.distanceTo(rig.camera(choice, choice.duration / 2).eye) > 1)
+      assert.ok(last.eye.distanceTo(last.target) > 1)
+      assert.deepEqual(rig.camera(rig.initial, 0), last)
+    }
+    for (const c of graph.clips)
+      for (const t of c.tracks) {
+        tracks++
+        assert.ok(rig.objects.has(t.node), t.target)
+        for (const [i, key] of t.keys.entries()) {
+          keys++
+          const time = key[4]
+          if (time === t.keys[i + 1]?.[4]) {
+            jumps++
+            continue
+          }
+          assert.equal(sample(t.keys, time), key[5])
+        }
+      }
+    for (const choice of rig.choices)
+      for (const fraction of [0, 0.5, 1]) {
+        rig.animate(choice, choice.duration * fraction)
+        for (const obj of rig.objects.values()) assert.ok(obj.matrixWorld.elements.every(Number.isFinite))
+      }
+  }
+  assert.equal(tracks, info.sharing ? 605 : 603)
+  assert.equal(keys, info.sharing ? 3943 : 3939)
+  assert.equal(jumps, 21)
+})
+test('The five-bone flag deforms and seeks deterministically', () => {
+  const graph = worlds.find((g) => g.name === 'Flag')
+  const rig = hierarchy(graph),
+    node = graph.nodes.find((n) => n.bones)
+  const data = JSON.parse(handlers[node.asset].mesh())
+  const p = new Float32BufferAttribute(data.v.flat(), 3)
+  assert.equal(node.bones.length, 5)
+  assert.ok(data.weights.every((row) => Math.abs(row.reduce((a, b) => a + b) - 1) < 0.0001))
+  const skin = skinning(rig.objects, node, data, p)
+  function pose(t) {
+    rig.animate(rig.initial, t)
+    skin()
+    assert.ok(p.array.every(Number.isFinite))
+    return p.array.slice()
+  }
+  const start = pose(0)
+  assert.notDeepEqual(start, pose(0.35))
+  assert.deepEqual(start, pose(0))
+})
+
 test('All text and language tables', () => {
   for (const a of group('Data')) {
     const text = handlers[a.id].text()

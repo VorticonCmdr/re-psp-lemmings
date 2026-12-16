@@ -53,7 +53,15 @@ export function scenes(file, spans = []) {
           throw Error('Invalid scene track in ' + file.name + ' ' + id)
         return { ...targets[id], mode, id, keys }
       })
-      result.push({ library, name, duration, tracks, offset, raw: b.subarray(offset, r.offset) })
+      result.push({
+        libraryId: j + 1,
+        library,
+        name,
+        duration,
+        tracks,
+        offset,
+        raw: b.subarray(offset, r.offset),
+      })
     }
     spans.push({ at, end: r.offset, name: library })
   }

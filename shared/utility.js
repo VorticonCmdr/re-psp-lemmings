@@ -286,6 +286,13 @@ export class UtilityInterpreter {
     return check
   }
 
+  // An actor simulation writes to a shared mask immediately. Standalone
+  // inspection retains a reversible local edit list as before.
+  edit(change) {
+    if (this.options.write) this.options.write(change)
+    else this.state.edits.push(change)
+  }
+
   place() {
     const s = this.state
     s.brickCount++
@@ -301,7 +308,7 @@ export class UtilityInterpreter {
     const [x0, y0] = s.level?.start ?? [0, 0]
     const fits =
       !s.level || (x + x0 >= w && y + y0 >= h && x + x0 <= s.level.width - w && y + y0 <= s.level.height - h)
-    if (fits) s.edits.push({ solid: true, rect: [x, y, x + w, y + h], cycle: s.cycle, index: s.index })
+    if (fits) this.edit({ solid: true, rect: [x, y, x + w, y + h], cycle: s.cycle, index: s.index })
     else s.bricks.at(-1).rejected = true
     if (s.brickCount >= 10) {
       const cue = { cycle: s.cycle, at: s.time, x: s.x, y: s.y }
@@ -334,7 +341,7 @@ export class UtilityInterpreter {
         case 'removeland': {
           const rect = pixels(s.x, s.y, s.dir, args)
           s.cuts.push({ args, index: s.index, x: s.x, y: s.y, rect })
-          s.edits.push({ solid: false, rect, cycle: s.cycle, index: s.index })
+          this.edit({ solid: false, rect, cycle: s.cycle, index: s.index })
           break
         }
         case 'operation':
