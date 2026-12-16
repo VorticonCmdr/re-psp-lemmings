@@ -87,7 +87,12 @@ function draw(el, { data, bounds, img }, frame, part) {
   ctx.translate(el.width / 2, el.height / 2)
   ctx.scale(scale, scale)
   ctx.translate(-(x0 + x1) / 2, -(y0 + y1) / 2)
+  paintPose(ctx, { data, img }, frame, part)
+}
+
+export function paintPose(ctx, { data, img }, frame, part = -1, visible = () => true) {
   for (const { index, coords, uv, tile } of project(data, frame)) {
+    if (!visible(data.nodes[index].name)) continue
     if (!coords.length || (part >= 0 && part !== index)) continue
     const [x, y, w, h] = data.tiles[tile]
     const tex = uv.map(([u, v]) => [(x + w * u) * img.width, (1 - y - h * v) * img.height])

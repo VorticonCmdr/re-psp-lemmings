@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import {
   Search,
   Compass,
+  CodeXml,
   Bookmark,
   Disc3,
   ChevronDown,
@@ -34,6 +35,7 @@ import '@fontsource/jersey-10/latin-400.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './styles.css'
 import { Logo, Banner } from './art'
+import { ScriptInspector } from './scripts'
 import { Clip } from './clip'
 import { Detail, Mesh, Modal, AudioPlayer } from './views'
 import { url, stamp, bytes, rank, groups, isAudio } from './util'
@@ -41,6 +43,7 @@ import { url, stamp, bytes, rank, groups, isAudio } from './util'
 const icons = {
   Levels: Layers3,
   Finds: Compass,
+  Scripts: CodeXml,
   Graphics: Image,
   Clips: Clapperboard,
   Music: Music2,
@@ -168,7 +171,9 @@ function Card({ finds, a, open, saved, toggle, playing, play }) {
   )
 }
 function App({ info, list }) {
-  const [group, setGroup] = useState(location.hash === '#finds' ? 'Finds' : 'Levels'),
+  const [group, setGroup] = useState(
+      location.hash.startsWith('#scripts') ? 'Scripts' : location.hash === '#finds' ? 'Finds' : 'Levels',
+    ),
     [filter, setFilter] = useState(''),
     [theme, setTheme] = useState(''),
     [sort, setSort] = useState('')
@@ -193,6 +198,8 @@ function App({ info, list }) {
   const levels = category === 'Levels'
   const counts = Object.groupBy(list, (x) => x.group)
   counts.Finds = list.filter((x) => x.finding)
+  counts.Scripts = list.flatMap((a) => a.programs || [])
+  const scripts = category === 'Scripts'
   const finds = category === 'Finds'
   const filters = levels
     ? ['Fun', 'Tricky', 'Taxing', 'Mayhem', 'Team 17']
@@ -280,15 +287,35 @@ function App({ info, list }) {
     setSort('')
     setLimit(36)
   }
-  function change(g) {
+  function change(g, skill = '') {
     reset()
-    if (g === 'Finds' || location.hash === '#finds')
-      history.replaceState(null, '', location.pathname + location.search + (g === 'Finds' ? '#finds' : ''))
+    const hash = g === 'Scripts' ? '#scripts' + (skill ? '/' + skill : '') : g === 'Finds' ? '#finds' : ''
+    history.replaceState(null, '', location.pathname + location.search + hash)
+    setRoute(hash)
+    if (g === 'Scripts' || group === 'Scripts') scrollTo(0, 0)
+    if (g === 'Scripts') setTrack(null)
     setGroup(g)
     setQuery('')
     setBookmarks(false)
     setView('Grid')
   }
+  const [route, setRoute] = useState(location.hash)
+  useEffect(() => {
+    function navigate() {
+      setRoute(location.hash)
+      setGroup(
+        location.hash.startsWith('#scripts') ? 'Scripts' : location.hash === '#finds' ? 'Finds' : 'Levels',
+      )
+      setQuery('')
+      setBookmarks(false)
+      select(null)
+      setSource(false)
+      reset()
+      scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
   function toggle(a) {
     const next = new Set(saved)
     next.has(a.id) ? next.delete(a.id) : next.add(a.id)
@@ -400,7 +427,7 @@ function App({ info, list }) {
         </div>
       </header>
       <main className="wrap">
-        {!mixed && <Banner info={info} />}
+        {!mixed && !scripts && <Banner info={info} />}
         {mixed ? (
           <div className="mixed">
             <h2>{bookmarks ? 'Saved assets' : 'Search results'}</h2>
@@ -411,7 +438,7 @@ function App({ info, list }) {
           </div>
         ) : (
           <nav aria-label="Asset categories">
-            {['Levels', 'Finds', ...groups.slice(1)].map((g) => {
+            {['Levels', 'Finds', 'Scripts', ...groups.slice(1)].map((g) => {
               const Icon = icons[g]
               return (
                 <button
@@ -431,114 +458,120 @@ function App({ info, list }) {
             })}
           </nav>
         )}
-        {finds && (
-          <div className="findBanner">
-            <Compass />
-            <div>
-              <strong>Archive findings</strong>
-              <p>
-                {info.sharing
-                  ? 'Explore Game Sharing variants, unlisted files and newly decoded records.'
-                  : 'Run npm run setup:share and restart Vite to include Game Sharing.'}{' '}
-                Missing filename references suggest possible unused content. Runtime use is unverified.
-              </p>
-            </div>
-          </div>
-        )}
-        <div className="bar">
-          {filters.length > 0 && (
-            <Select
-              label={
-                finds
-                  ? 'All findings'
-                  : levels
-                    ? 'All difficulties'
-                    : mixed
-                      ? 'All categories'
-                      : group === 'Files'
-                        ? 'All locations'
-                        : ['Graphics', 'Models', 'Clips'].includes(group)
-                          ? 'All collections'
-                          : 'All types'
-              }
-              value={filter}
-              onChange={setFilter}
-              options={filters}
-              icon={SlidersHorizontal}
-            />
-          )}
-          {levels && (
-            <Select
-              label="All themes"
-              value={theme}
-              onChange={setTheme}
-              options={['Earth', 'Egypt', 'Roman', 'Crystal', 'Hell']}
-            />
-          )}
-          <span className="count">
-            {results.length}{' '}
-            {results.length === 1 ? (levels ? 'level' : 'asset') : levels ? 'levels' : 'assets'}
-          </span>
-          <div className="right">
-            <Select
-              label={levels ? 'Level order' : 'Default order'}
-              icon={ArrowDownWideNarrow}
-              value={sort}
-              onChange={setSort}
-              options={[
-                'Name A–Z',
-                'Name Z–A',
-                'Largest first',
-                'Smallest first',
-                ...(['Music', 'Sounds', 'Movies'].includes(category) ? ['Duration'] : []),
-              ]}
-            />
-            {!['Music', 'Sounds', 'Data', 'Files'].includes(category) && (
-              <div className="views">
-                {[LayoutGrid, List].map((Icon, i) => (
-                  <button
-                    key={i}
-                    title={i ? 'List view' : 'Grid view'}
-                    className={(i ? row : !row) ? 'on' : ''}
-                    onClick={() => setView(i ? 'List' : 'Grid')}
-                  >
-                    <Icon />
-                  </button>
-                ))}
+        {scripts ? (
+          <ScriptInspector key={route} list={list} initial={location.hash.split('/')[1]} open={inspect} />
+        ) : (
+          <>
+            {finds && (
+              <div className="findBanner">
+                <Compass />
+                <div>
+                  <strong>Archive findings</strong>
+                  <p>
+                    {info.sharing
+                      ? 'Explore Game Sharing variants, unlisted files and newly decoded records.'
+                      : 'Run npm run setup:share and restart Vite to include Game Sharing.'}{' '}
+                    Missing filename references suggest possible unused content. Runtime use is unverified.
+                  </p>
+                </div>
               </div>
             )}
-          </div>
-        </div>
-        <div className={row ? 'rows' : 'grid'}>
-          {results.slice(0, limit).map((a) => (
-            <Card
-              key={a.id}
-              a={a}
-              finds={finds}
-              open={() => inspect(a)}
-              saved={saved.has(a.id)}
-              toggle={() => toggle(a)}
-              playing={a === track && playing}
-              play={() =>
-                a === track ? (playing ? player.current.pause() : player.current.play()) : setTrack(a)
-              }
-            />
-          ))}
-        </div>
-        {results.length > limit && <div ref={tail} className="tail" />}
-        {!results.length && (
-          <div className="empty">
-            <Bookmark />
-            <h2>{bookmarks && !saved.size ? 'No saved assets yet' : 'No matching assets'}</h2>
-            <p>
-              {bookmarks && !saved.size
-                ? 'Use the bookmark on an asset to save it here.'
-                : 'Try a different search or clear the filters.'}
-            </p>
-            <button className="control" onClick={() => change(group)}>
-              Return to {group.toLowerCase()} <ArrowRight />
-            </button>
-          </div>
+            <div className="bar">
+              {filters.length > 0 && (
+                <Select
+                  label={
+                    finds
+                      ? 'All findings'
+                      : levels
+                        ? 'All difficulties'
+                        : mixed
+                          ? 'All categories'
+                          : group === 'Files'
+                            ? 'All locations'
+                            : ['Graphics', 'Models', 'Clips'].includes(group)
+                              ? 'All collections'
+                              : 'All types'
+                  }
+                  value={filter}
+                  onChange={setFilter}
+                  options={filters}
+                  icon={SlidersHorizontal}
+                />
+              )}
+              {levels && (
+                <Select
+                  label="All themes"
+                  value={theme}
+                  onChange={setTheme}
+                  options={['Earth', 'Egypt', 'Roman', 'Crystal', 'Hell']}
+                />
+              )}
+              <span className="count">
+                {results.length}{' '}
+                {results.length === 1 ? (levels ? 'level' : 'asset') : levels ? 'levels' : 'assets'}
+              </span>
+              <div className="right">
+                <Select
+                  label={levels ? 'Level order' : 'Default order'}
+                  icon={ArrowDownWideNarrow}
+                  value={sort}
+                  onChange={setSort}
+                  options={[
+                    'Name A–Z',
+                    'Name Z–A',
+                    'Largest first',
+                    'Smallest first',
+                    ...(['Music', 'Sounds', 'Movies'].includes(category) ? ['Duration'] : []),
+                  ]}
+                />
+                {!['Music', 'Sounds', 'Data', 'Files'].includes(category) && (
+                  <div className="views">
+                    {[LayoutGrid, List].map((Icon, i) => (
+                      <button
+                        key={i}
+                        title={i ? 'List view' : 'Grid view'}
+                        className={(i ? row : !row) ? 'on' : ''}
+                        onClick={() => setView(i ? 'List' : 'Grid')}
+                      >
+                        <Icon />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className={row ? 'rows' : 'grid'}>
+              {results.slice(0, limit).map((a) => (
+                <Card
+                  key={a.id}
+                  a={a}
+                  finds={finds}
+                  open={() => inspect(a)}
+                  saved={saved.has(a.id)}
+                  toggle={() => toggle(a)}
+                  playing={a === track && playing}
+                  play={() =>
+                    a === track ? (playing ? player.current.pause() : player.current.play()) : setTrack(a)
+                  }
+                />
+              ))}
+            </div>
+            {results.length > limit && <div ref={tail} className="tail" />}
+            {!results.length && (
+              <div className="empty">
+                <Bookmark />
+                <h2>{bookmarks && !saved.size ? 'No saved assets yet' : 'No matching assets'}</h2>
+                <p>
+                  {bookmarks && !saved.size
+                    ? 'Use the bookmark on an asset to save it here.'
+                    : 'Try a different search or clear the filters.'}
+                </p>
+                <button className="control" onClick={() => change(group)}>
+                  Return to {group.toLowerCase()} <ArrowRight />
+                </button>
+              </div>
+            )}
+          </>
         )}
       </main>
       {track && (
@@ -561,6 +594,10 @@ function App({ info, list }) {
       {selected && (
         <Detail
           a={selected}
+          openScript={(skill) => {
+            select(null)
+            change('Scripts', skill)
+          }}
           close={() => select(null)}
           saved={saved.has(selected.id)}
           toggle={() => toggle(selected)}

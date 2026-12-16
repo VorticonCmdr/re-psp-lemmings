@@ -57,7 +57,7 @@ export function Logo() {
   }, [])
   return <canvas aria-hidden ref={ref} width="13" height="16" className="logo" />
 }
-function scene(c) {
+export function scene(c, skyOnly = false) {
   let seed = 414
   function rand(n) {
     seed = (seed * 16807) % 2147483647
@@ -207,6 +207,7 @@ function scene(c) {
       }
     }
   }
+  if (skyOnly) return
   island(0, 341, 68)
   island(412, 541, 78)
   function walker(x, y, step = false, reverse = false) {

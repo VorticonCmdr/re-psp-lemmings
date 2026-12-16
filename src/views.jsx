@@ -428,7 +428,7 @@ function LevelInfo({ a }) {
     </>
   )
 }
-export function Detail({ a, close, saved, toggle, index, total, next, related }) {
+export function Detail({ a, close, saved, toggle, index, total, next, related, openScript }) {
   const level = a.group === 'Levels',
     hasImage = level || a.group === 'Graphics' || a.format === 'STE'
   const downloadable = hasImage
@@ -522,6 +522,14 @@ export function Detail({ a, close, saved, toggle, index, total, next, related })
               {a.rate || 44100} Hz · {a.rate ? 'Mono' : 'Stereo'} · {stamp(a.time)}
             </p>
           </>
+        )}
+        {(a.programs || a.name === 'utilityscripts.txt') && (
+          <button
+            className="control primary"
+            onClick={() => openScript(a.programs ? a.name.toLowerCase() : 'builder')}
+          >
+            Open script inspector <ArrowRight />
+          </button>
         )}
         {a.indexed && <RecordBrowser a={a} related={related} />}
         {a.group === 'Data' && <Doc a={a} />}

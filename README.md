@@ -31,6 +31,24 @@ Open the Network URL printed by Vite on a trusted LAN. Devices with access can r
 - Data includes language tables, configuration, scripts, bundle types and string tables. Files includes 214 ISO files and 217 ZIP members, including duplicate data and software components. Open a file to page through its bytes. ZIP offsets refer to local ZIP headers on the disc.
 - The separate team040 map and editor sheet are in Graphics under Terrain. The 19 sections in global.laf are exact copies of files already present elsewhere on the disc.
 
+## Script inspector
+
+Open **Scripts** or append `#scripts/compare` to the server URL for the three Builder versions together. Direct views include `#scripts/builder`, `#scripts/builder-1`, `#scripts/builder-2`, `#scripts/basher`, `#scripts/miner` and `#scripts/digger`. You can also launch the inspector from each skill in Data.
+
+The inspector reads Team17’s utility command format from `Common/utilityscripts.txt` inside data.zip. It runs the [reconstructed utility interpreter](INTERPRETER.md) and retains the original line numbers, source spelling and comments. The file contains no Lua code. Two Builder blocks are disabled on disc. Their labels follow file order, with no claim about development chronology. The parser removes one layer of comments for playback so doubly commented commands stay disabled.
+
+| Version | First line | Events | Brick placed | Movement |
+| --- | ---: | ---: | ---: | --- |
+| Builder release | 238 | 5 | 50% | 7, 3.501 at 100% |
+| Builder draft 1 | 197 | 4 | 1% | 7, 3.5 at 0% |
+| Builder draft 2 | 217 | 3 | 50% | 7, 3.5 at 100% |
+
+Use **Cycle** to jump to a later pass with accumulated terrain, movement and brick counts. **Continue across cycles** runs up to 13 cycles so the second Builder draft can reach its final check. **Restart** clears the run. Enable **Sound** for the selected Builder’s last three brick warnings. Try **Wall ahead** or **Short ground** to investigate stops. **Assume pass** and **Fail first hotspot** override the terrain probes for comparison.
+
+Use the frame buttons to inspect a pose or the event buttons to catch commands closer together than one frame. Select a trace row, source line, comparison cell or timeline mark to seek. Select a preview to focus its trace. **Trace JSON** includes previous cycles, terrain edits, check results, commands and cues. **Script** downloads the selected section. **Edit** opens a temporary copy. **Apply & run** validates it and starts at cycle one. Restore the original or leave Scripts to discard edits. The ISO stays read-only.
+
+For an elapsed-time experiment, run `npm run --silent interpret -- builder 20000 60`. See [the reconstruction notes](INTERPRETER.md) for the update loop, binary evidence and limits of the test terrain.
+
 ## Original PSP build
 
 See [Language, compiler and version evidence](TOOLCHAIN.md) for the C++ game code, SN Systems SNC attribution, Lua 5.0.1 and the limits of version identification. Run `npm run toolchain` to check the original executables.

@@ -1,3 +1,4 @@
+import { replay, editProgram, UtilityInterpreter } from '../shared/utility.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog } from '../server/catalog.js'
@@ -170,4 +171,188 @@ test('All indexed records cover their entire archive with valid references', () 
     }
   }
   assert.equal(total, info.sharing ? 18633 : 12196)
+})
+
+const skills = list.flatMap((a) => a.programs || [])
+const [released, early, later] = skills.filter((p) => p.skill === 'Builder')
+
+test('Six utility scripts match original lines, event counts and command order', () => {
+  const text = handlers[group('Data').find((a) => a.name === 'utilityscripts.txt').id]
+    .raw()
+    .toString('latin1')
+  assert.deepEqual(
+    skills.map((p) => [p.skill, p.first, p.count]),
+    [
+      ['Basher', 39, 16],
+      ['Digger', 118, 7],
+      ['Miner', 148, 8],
+      ['Builder', 238, 5],
+      ['Builder', 197, 4],
+      ['Builder', 217, 3],
+    ],
+  )
+  for (const p of skills) {
+    assert.equal(text.slice(p.start, p.start + p.source.length), p.source)
+    const result = replay(p, 1)
+    assert.equal(result.index + 1, p.count)
+    for (const ev of p.events) {
+      const snapshot = replay(p, ev.at)
+      assert.deepEqual(
+        snapshot.trace,
+        result.trace.filter((r) => r.at <= ev.at),
+      )
+      assert.ok(group('Clips').some((a) => a.name === 'Lemming · ' + snapshot.anim))
+      for (const row of snapshot.trace) assert.ok(text.split(/\r?\n/)[row.line - 1].includes(row.value))
+    }
+  }
+})
+test('Commented Builder drafts preserve their own disabled lines, move and placement timing', () => {
+  assert.deepEqual(
+    early.events.map((e) => e.at),
+    [0, 0.01, 0.02, 1],
+  )
+  assert.deepEqual(
+    later.events.map((e) => e.at),
+    [0, 0.5, 1],
+  )
+  assert.equal(replay(early, 0).x, 7)
+  assert.deepEqual(replay(early, 0.01).bricks, [{ x: 7, y: 3.5 }])
+  assert.equal(replay(later, 0).x, 0)
+  assert.equal(replay(later, 1, true).halted, false)
+  assert.equal(replay(later, 1).y, 3.5)
+  assert.equal(replay(released, 0.499).bricks.length, 0)
+  assert.equal(replay(released, 0.5).bricks.length, 1)
+  assert.deepEqual(replay(released, 0.7).offset, [7, 3.501])
+  assert.equal(replay(released, 0.7).y, 0)
+  assert.equal(replay(released, 1).y, 3.501)
+  const failed = replay(released, 1, true)
+  assert.equal(failed.time, 0.51)
+  assert.ok(failed.halted)
+  assert.equal(failed.trace.at(-1).line, 253)
+  assert.equal(failed.y, 0)
+  assert.equal(replay(released, 0).bricks.length, 0)
+})
+test('Excavation, coordinate deltas, particles and clip switches', () => {
+  const [bash, dig, mine] = skills
+  assert.deepEqual(
+    [0.289, 0.29, 0.789, 0.79].map((t) => replay(dig, t).anim),
+    ['Dig1', 'Dig2', 'Dig2', 'Dig3'],
+  )
+  assert.deepEqual(
+    [bash, dig, mine].map((p) => {
+      const s = replay(p, 1)
+      return [s.x, s.y, s.cuts.length, s.effects.length, s.trace.length]
+    }),
+    [
+      [34, 0, 10, 2, 29],
+      [0, -6, 2, 1, 8],
+      [14, -7, 10, 1, 18],
+    ],
+  )
+  assert.equal(replay(bash, 1, true).cuts.length, 1)
+  assert.equal(replay(mine, 1, true).cuts.length, 0)
+  assert.equal(replay(mine, 1, true).time, 0)
+})
+
+test('Utility loader quantizes percentages, reads speeds and advances one record per update', () => {
+  const [bash, dig, mine] = skills
+  assert.deepEqual(
+    [bash, dig, mine, released].map((p) => p.speed),
+    [0.7, 1.35, 1.03, 1.4],
+  )
+  assert.deepEqual(
+    dig.events.map((e) => e.sourceAt),
+    [0, 0.291, 0.49, 0.5, 0.791, 0.99, 1],
+  )
+  const machine = new UtilityInterpreter(released, { frames: 60, fps: 30 })
+  assert.deepEqual(machine.thresholds, [0, 875, 892, 1225, 1750])
+  assert.equal(machine.update(0).index, 0)
+  assert.equal(machine.update(624).bricks.length, 0)
+  assert.equal(machine.update(625).bricks.length, 1)
+  assert.equal(machine.update(1000).index, 2)
+  assert.equal(machine.update(1010).index, 3)
+  assert.equal(machine.update(1250).x, 7)
+  const next = machine.update(1251)
+  assert.equal(next.cycle, 2)
+  assert.equal(next.index, 0)
+  assert.equal(next.brickCount, 1)
+  assert.throws(() => machine.update(10), RangeError)
+  assert.equal(machine.seek(1, 0.1).bricks.length, 0)
+  const digger = new UtilityInterpreter(dig)
+  assert.equal(dig.anim,'Dig1')
+  assert.equal(digger.duration, 1016)
+  assert.equal(digger.update(0).anim, 'Dig1')
+  assert.equal(digger.update(217).anim, 'Dig1')
+  assert.equal(digger.update(218).anim, 'Dig2')
+})
+
+test('Builder carries a counter, uses the block size and finishes differently in each version', () => {
+  const states = [released, early, later].map((p) => replay(p, 1, { cycle: 13 }))
+  assert.deepEqual(
+    states.map((s) => [s.cycle, s.time, s.x, s.y]),
+    [
+      [12, 0.7, 84, 42.012],
+      [12, 1, 84, 42],
+      [13, 0, 84, 42],
+    ],
+  )
+  for (const s of states) {
+    assert.equal(s.reason, 'Brick limit')
+    assert.equal(s.bricks.length, 12)
+    assert.equal(s.brickCount, 0)
+    assert.equal(s.anim, 'BuildEnd')
+    assert.deepEqual(
+      s.sounds.map((c) => c.cycle),
+      [10, 11, 12],
+    )
+    assert.equal(s.trace.at(-1).value, 'CHECK_BRICK')
+  }
+  assert.deepEqual(states[0].edits[0].rect, [0, -3, 16, 1])
+  const left = replay(released, 1, { cycle: 12, facing: 'left' })
+  assert.deepEqual(left.edits[0].rect, [-16, -3, 0, 1])
+  assert.equal(left.x, -84)
+  assert.deepEqual(left.offset, [-7, 3.501])
+  assert.equal(replay(released, 0.5, { cycle: 12 }).halted, false)
+})
+
+test('Probes use the modified pixel surface, mirror X, commit offsets and suppress later effects', () => {
+  const [bash, dig, mine] = skills
+  const vm = new UtilityInterpreter(bash)
+  assert.ok(vm.sample(15, -30))
+  const s = vm.seek(1, 0.01)
+  assert.deepEqual(
+    s.trace.map((c) => c.command),
+    ['movelemming', 'removeland', 'operation', 'particlefx'],
+  )
+  assert.deepEqual(s.cuts[0].rect, [15, -30, 35, -25])
+  assert.ok(!vm.sample(34, -26))
+  assert.ok(vm.sample(35, -26))
+  const stopped = replay(bash, 1, { mode: 'fail', facing: 'left' })
+  assert.equal(stopped.effects.length, 0)
+  assert.deepEqual(stopped.cuts[0].rect, [-34, -30, -14, -25])
+  assert.deepEqual(stopped.hotspot, [-47, -20, -21, -7])
+  const gap = replay(bash, 1, { mode: 'gap' })
+  assert.equal(gap.reason, 'No land in hotspot')
+  assert.equal(gap.x, 27.2)
+  assert.equal(gap.time, 0.3)
+  assert.ok(gap.checks.at(-1).supported)
+  assert.equal(replay(mine, 1, { base: [] }).index, -1)
+  assert.equal(replay(dig, 1, { mode: 'gap', cycle: 2 }).reason, 'No support')
+  const wall = replay(released, 1, { mode: 'wall', cycle: 3 })
+  assert.equal(wall.reason, 'Hit land')
+  assert.equal(wall.dir, -1)
+  assert.equal(wall.checks.at(-1).kind, 'repeat')
+  assert.equal(replay(released, 1, { base: [[4, -20, 6, -10]] }).time, 0.51)
+})
+
+test('Local copies run the same dispatcher without changing the source record', () => {
+  const copy = editProgram(released, released.source.replace('Movelemming = 7', 'Movelemming = 9'))
+  assert.equal(replay(copy, 1).x, 9)
+  assert.equal(replay(released, 1).x, 7)
+  assert.throws(() => editProgram(released, released.source.replace('Build\r', 'Unknown\r')), /animation/)
+  assert.throws(() => editProgram(released, released.source.replace('PLACE_BRICK', 'UNKNOWN')), /line/)
+  assert.throws(
+    () => editProgram(released, released.source.replace('0,-25,7,-10', '0,-250,200,-10')),
+    /hotspot/,
+  )
 })

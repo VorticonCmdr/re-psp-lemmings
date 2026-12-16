@@ -1,0 +1,793 @@
+@media (max-width: 1450px) {
+  nav button:not(.current) small {
+    display: none;
+  }
+}
+.lab {
+  padding-bottom: 50px;
+  --ice: #65e8ff;
+  --amber: #ffc074;
+}
+.labHeading,
+.labActions,
+.labBottom,
+.simulation,
+.playRow,
+.traceTabs,
+.traceFoot,
+.versions,
+.overlays,
+.skillChoice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.labHeading {
+  margin: 26px 0 18px;
+  gap: 24px;
+}
+.labHeading h2 {
+  font-size: 26px;
+}
+.skillChoice {
+  background: #1b1c24;
+  padding: 4px;
+  border-radius: 10px;
+  gap: 2px;
+}
+.skillChoice button,
+.overlays button,
+.versions button,
+.compareButton,
+.playRow button,
+.lab select {
+  font-size: 13px;
+  font-weight: 550;
+  border-radius: 7px;
+  min-height: 33px;
+  padding: 0 12px;
+  color: #b5b7c4;
+}
+.lab button:hover:not(:disabled),
+.lab a:hover {
+  color: white;
+  background: #32333f;
+}
+.lab .skillChoice [aria-pressed='true'],
+.lab .scriptPlay,
+.lab .scriptPlay:hover:not(:disabled) {
+  background: var(--green);
+  color: #182215;
+}
+.scriptFile {
+  color: var(--muted);
+  font: 12px var(--mono);
+  margin-left: auto;
+}
+.labActions {
+  margin: 0 0 15px;
+  flex-wrap: wrap;
+}
+.labActions button {
+  border: 1px solid var(--line);
+  gap: 6px;
+  padding: 0 10px;
+}
+.labActions svg,
+.playRow svg,
+.labBottom svg,
+.traceTabs svg {
+  width: 16px;
+  height: 16px;
+}
+.labActions button[aria-pressed='true'],
+.differences button[aria-pressed='true'],
+.playRow button[aria-pressed='true'] {
+  color: var(--green);
+  background: #263323;
+  border-color: #485f38;
+}
+.versions,
+.overlays {
+  gap: 6px;
+}
+.overlays {
+  margin-left: auto;
+}
+.overlays button[aria-pressed='true']:first-child {
+  color: var(--ice);
+  background: #142b36;
+  border-color: #265160;
+}
+.overlays button[aria-pressed='true']:nth-child(2) {
+  color: var(--amber);
+  background: #35291d;
+  border-color: #684931;
+}
+.labSkill {
+  font: 13px var(--mono);
+  color: var(--muted);
+}
+.scriptLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.95fr) minmax(314px, 1fr);
+  gap: 18px;
+}
+.scriptPanel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  min-width: 0;
+  overflow: hidden;
+}
+.stages {
+  display: flex;
+}
+.skillViewport {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  display: block;
+}
+.skillViewport canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.stageTitle,
+.stageStatus,
+.compareStatus {
+  position: absolute;
+  background: #10121cde;
+  color: white;
+  border: 1px solid #ffffff25;
+  font: 12px var(--mono);
+  padding: 5px 9px;
+  border-radius: 6px;
+  left: 13px;
+  top: 13px;
+}
+.stageStatus {
+  left: auto;
+  right: 13px;
+}
+.compareStatus {
+  top: auto;
+  bottom: 12px;
+}
+.comparing .playback {
+  grid-column: 1/-1;
+}
+.comparing .stages {
+  gap: 5px;
+  padding: 6px;
+  background: #101116;
+}
+.comparing .skillViewport {
+  border: 2px solid transparent;
+  border-radius: 10px;
+}
+.comparing .skillViewport[aria-pressed='true'] {
+  border-color: var(--green);
+}
+.comparing [aria-pressed='true'] .stageTitle {
+  color: var(--green);
+}
+.comparing .stageTitle,
+.compareStatus {
+  font-size: 11px;
+  left: 6px;
+}
+.comparing .stageTitle {
+  top: 6px;
+}
+.compareStatus {
+  bottom: 6px;
+}
+.transport {
+  padding: 10px 18px 12px;
+}
+.scrubber {
+  position: relative;
+}
+.scriptTicks {
+  position: absolute;
+  inset: 0 8px auto;
+  height: 9px;
+  pointer-events: none;
+}
+.scriptTicks i {
+  position: absolute;
+  width: 3px;
+  height: 7px;
+  background: #626476;
+  border-radius: 1px;
+  transform: translateX(-50%);
+}
+.scriptTicks i.passed {
+  background: var(--green);
+}
+.scrubber input {
+  width: 100%;
+  height: 21px;
+  margin: 6px 0 4px;
+  cursor: pointer;
+}
+.playRow {
+  gap: 5px;
+}
+.playRow button {
+  padding: 0;
+  width: 32px;
+  min-height: 32px;
+  color: #dddde6;
+}
+.playRow button.scriptPlay {
+  width: 38px;
+  min-height: 38px;
+  border-radius: 50%;
+}
+.playRow output {
+  font: 14px var(--mono);
+  margin: 0 auto 0 12px;
+  color: var(--green);
+}
+.lab select {
+  background: #14151b;
+  border: 1px solid var(--line);
+  padding: 0 6px;
+  color: white;
+}
+.readouts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+  gap: 12px;
+}
+.readouts span,
+.traceEvent small,
+.traceFoot,
+.labBottom span,
+.simulation,
+.lab details {
+  color: var(--muted);
+  font-size: 12px;
+}
+.readouts b {
+  display: block;
+  color: white;
+  font: 13px var(--mono);
+  margin-top: 5px;
+}
+.scriptTrace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.traceTabs {
+  border-bottom: 1px solid var(--line);
+  gap: 4px;
+  padding: 0 14px;
+}
+.traceTabs button {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
+  padding: 16px 9px;
+  border-bottom: 2px solid transparent;
+}
+.traceTabs [aria-pressed='true'] {
+  color: var(--green);
+  border-color: var(--green);
+}
+.traceRows {
+  position: relative;
+  overflow: auto;
+  flex: 1;
+  height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #454755 transparent;
+  overscroll-behavior: contain;
+}
+.traceEvent {
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: 52px 1fr 16px;
+  justify-items: start;
+  text-align: left;
+  align-items: start;
+  width: 100%;
+  border-bottom: 1px solid #ffffff10;
+  gap: 5px;
+}
+.traceEvent > span:nth-child(2) {
+  min-width: 0;
+}
+.traceEvent .traceTime {
+  font: 12px var(--mono);
+  padding-top: 2px;
+  color: var(--muted);
+}
+.traceEvent.done .traceTime,
+.traceEvent.done svg {
+  color: var(--green);
+}
+.traceEvent svg {
+  width: 15px;
+}
+.traceEvent[aria-current='true'],
+.scriptCode button.atLine {
+  background: #263425;
+  box-shadow: inset 3px 0 var(--green);
+}
+.command {
+  display: block;
+  font-size: 13px;
+  font-weight: 530;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.command code {
+  font: 12px var(--mono);
+  color: #c1c5d5;
+}
+.command small {
+  margin-left: 5px;
+}
+.command.skipped {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.traceEvent small {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 11px;
+}
+.traceFoot {
+  padding: 12px 15px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  border-top: 1px solid var(--line);
+}
+.scriptCode {
+  padding: 10px 0;
+  min-width: max-content;
+}
+.scriptCode button {
+  justify-content: flex-start;
+  padding: 2px 12px;
+  width: 100%;
+  white-space: pre;
+  text-align: left;
+}
+.scriptCode code,
+.scriptCode span {
+  font: 12px/1.55 var(--mono);
+  tab-size: 2;
+}
+.scriptCode span {
+  color: var(--muted);
+  width: 35px;
+}
+.scriptCode .comment {
+  color: #8f9b9d;
+}
+.labBottom,
+.simulation {
+  justify-content: space-between;
+  margin: 18px 0;
+}
+.labBottom strong {
+  margin-right: 8px;
+}
+.lab p {
+  margin: 5px 0;
+}
+.labBottom a {
+  flex: none;
+}
+.simulation {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  flex-wrap: wrap;
+}
+.simulation select {
+  margin-left: 8px;
+}
+.lab details {
+  padding: 0;
+}
+.lab details a {
+  color: var(--green);
+  width: fit-content;
+}
+.differences {
+  padding: 18px;
+}
+.differences h3 {
+  margin: 0;
+}
+.differences table {
+  width: 100%;
+  font-size: 12px;
+  table-layout: fixed;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+.differences th,
+.differences td {
+  border-bottom: 1px solid var(--line);
+  padding: 7px 4px;
+  text-align: left;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.differences th:first-child {
+  width: 65px;
+  color: var(--muted);
+}
+.differences button {
+  padding: 3px 4px;
+  border-radius: 5px;
+  text-align: left;
+  justify-content: start;
+  width: 100%;
+  font-weight: 550;
+}
+.differences tbody th button {
+  color: var(--green);
+  font: 12px var(--mono);
+}
+@media (max-width: 1000px) {
+  .labHeading {
+    gap: 12px;
+  }
+  .scriptLayout {
+    grid-template-columns: minmax(0, 1fr) 302px;
+    gap: 10px;
+  }
+  .readouts {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .labActions {
+    gap: 6px;
+  }
+  .labActions button {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  .differences {
+    padding: 10px;
+  }
+}
+@media (max-width: 820px) {
+  .scriptLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scriptTrace {
+    height: 375px;
+  }
+  .labHeading,
+  .labActions {
+    flex-wrap: wrap;
+  }
+  .labHeading {
+    margin-top: 16px;
+  }
+  .labHeading h2 {
+    font-size: 21px;
+  }
+  .skillChoice {
+    order: 3;
+    width: 100%;
+  }
+  .skillChoice button {
+    flex: 1;
+    padding: 0 4px;
+  }
+  .overlays {
+    margin-left: 0;
+  }
+  .labBottom {
+    align-items: flex-start;
+  }
+  .labBottom span {
+    display: block;
+    margin-top: 4px;
+  }
+  .comparing .stages {
+    flex-direction: column;
+  }
+  .comparing .skillViewport canvas {
+    max-height: 160px;
+    object-fit: contain;
+    background: #19192b;
+  }
+  .comparing .skillViewport {
+    background: #19192b;
+  }
+  .compareStatus {
+    right: 6px;
+    left: auto;
+    bottom: 6px;
+  }
+  .comparing .stageTitle {
+    font-size: 11px;
+  }
+}
+@media (max-width: 540px) {
+  .labHeading {
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .scriptFile {
+    font-size: 11px;
+  }
+  .scriptFile svg {
+    display: none;
+  }
+  .labActions,
+  .versions,
+  .overlays {
+    gap: 4px;
+  }
+  .labActions button {
+    font-size: 11px;
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .overlays {
+    width: 100%;
+    margin-top: 4px;
+  }
+  .overlays button {
+    flex: 1;
+  }
+  .compareButton {
+    margin-left: auto;
+  }
+  .stageStatus,
+  .stageTitle,
+  .compareStatus {
+    font-size: 10px;
+    padding: 4px 6px;
+    top: 7px;
+  }
+  .stageStatus {
+    right: 7px;
+  }
+  .stageTitle {
+    left: 7px;
+  }
+  .compareStatus {
+    top: auto;
+  }
+  .playRow {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .playRow button {
+    width: 26px;
+  }
+  .playRow button.scriptPlay {
+    width: 30px;
+    min-height: 30px;
+  }
+  .playRow output {
+    font-size: 11px;
+    margin: 0 3px;
+  }
+  .transport {
+    padding: 9px;
+  }
+  .readouts {
+    padding: 12px;
+  }
+  .playRow select {
+    max-width: 60px;
+    font-size: 11px;
+    padding: 0 1px;
+  }
+  .labBottom {
+    flex-wrap: wrap;
+  }
+  .differences {
+    padding: 10px 6px;
+  }
+  .differences th:first-child {
+    width: 48px;
+  }
+  .differences td,
+  .differences th {
+    padding: 6px 2px;
+    font-size: 11px;
+  }
+}
+.scriptExports {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.scriptExports .control {
+  font-size: 12px;
+}
+.lab .skillChoice button[aria-pressed='true']:hover {
+  color: #182215;
+  background: var(--green);
+}
+.lab .scriptPlay:disabled {
+  opacity: 0.5;
+}
+.lab .scriptPlay:hover svg {
+  color: #182215;
+}
+@media (min-width: 821px) {
+  main:has(.lab) {
+    padding-top: 0;
+  }
+  main:has(.lab) nav {
+    margin-top: 0;
+  }
+}
+@media (max-width: 800px) {
+  .labBottom {
+    flex-wrap: wrap;
+  }
+}
+.versionLanes {
+  padding: 9px 26px 0;
+}
+.versionLane {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.versionLane > button {
+  width: 53px;
+  justify-content: start;
+  padding: 2px 0;
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+.versionLane > button[aria-pressed='true'] {
+  color: var(--green);
+}
+.versionLane > div {
+  flex: 1;
+  position: relative;
+  background: #41424e;
+  height: 2px;
+}
+.versionLane > div button {
+  position: absolute;
+  height: 20px;
+  top: -9px;
+  transform: translateX(-1px);
+}
+.versionLane > div button:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 3px;
+  height: 10px;
+  border-radius: 2px;
+  background: #a0a4bc;
+}
+.versionLane > div button.passed:before {
+  background: var(--green);
+}
+.versionLane > div button:hover:before {
+  background: white;
+}
+.versionLane i {
+  position: absolute;
+  height: 20px;
+  top: -9px;
+  border-left: 1px solid #fff;
+  pointer-events: none;
+}
+.differences tr[aria-current='true'] {
+  background: #293425;
+}
+@media (max-width: 540px) {
+  .versionLanes {
+    padding: 9px 17px 0;
+  }
+}
+.lab .simulation {
+  gap: 12px 20px;
+  padding: 10px 0;
+  margin: 0 0 12px;
+  justify-content: flex-start;
+}
+.simulation label {
+  white-space: nowrap;
+}
+.simulation select {
+  color: #ebecf4;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  padding: 0 6px;
+}
+.simulation button {
+  font-size: 13px;
+  gap: 6px;
+  color: var(--muted);
+}
+.simulation button svg {
+  width: 16px;
+}
+.simulation button[aria-pressed='true'] {
+  color: var(--green);
+}
+.simulation span {
+  margin-left: auto;
+  color: var(--ice);
+  font: 12px var(--mono);
+}
+.simulation .stopped {
+  color: #ff979d;
+}
+@media (max-width: 600px) {
+  .lab .simulation {
+    gap: 6px 12px;
+  }
+  .simulation select {
+    margin-left: 4px;
+    font-size: 12px;
+  }
+  .simulation span {
+    margin-left: 0;
+  }
+}
+.lab .traceTabs {
+  gap: 0;
+  padding: 0 6px;
+}
+.lab .traceTabs button {
+  padding: 14px 8px;
+}
+.scriptEditor {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 10px;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.scriptEditor textarea {
+  resize: none;
+  min-height: 0;
+  flex: 1;
+  background: #10101a;
+  color: #ddf0ff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  font: 12px/1.6 var(--mono);
+  tab-size: 2;
+  white-space: pre;
+}
+.scriptEditor [role='alert'] {
+  color: #ff979d;
+}
+.scriptEditor > div {
+  display: flex;
+  justify-content: space-between;
+}
+.scriptEditor button {
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.localEdit {
+  font: 12px var(--mono);
+  color: var(--amber);
+}

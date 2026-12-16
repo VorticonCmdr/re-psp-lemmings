@@ -10,6 +10,7 @@
     "check": "node check.mjs",
     "setup:share": "node scripts/build-share.mjs",
     "audit": "node scripts/audit.mjs",
+    "interpret": "node scripts/interpret.mjs",
     "toolchain": "node scripts/toolchain.mjs"
   },
   "dependencies": {

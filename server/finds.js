@@ -1,3 +1,4 @@
+import { programs } from '../shared/utility.js'
 import { recordIndex, records } from './records.js'
 import { basename } from 'node:path'
 import { archive, textures, textureImage, meshes, batteryImage } from './images.js'
@@ -166,11 +167,31 @@ export function discover({ files, info, list, add, language, metadata }) {
       { text: () => b.toString(), raw: () => b },
     )
   }
-  for (const m of scripts
-    .read()
-    .toString('latin1')
-    .matchAll(/^\[(\w+)\][\s\S]*?(?=^\[|(?![\s\S]))/gm))
-    slice(scripts, m, m[1], 'Skill script')
+  const utilities = programs(
+    scripts.read().toString('latin1'),
+    files.get('Common/commondata.txt').read().toString('latin1'),
+  )
+  for (const script of utilities.filter((s) => s.version === 'Release')) {
+    const { skill, source, start } = script
+    const raw = () => scripts.read().subarray(start, start + source.length)
+    const variants = [script, ...utilities.filter((s) => s.skill === skill && s !== script)]
+    add(
+      scripts,
+      'Data',
+      {
+        name: skill,
+        format: 'Skill script',
+        category: 'Skill script',
+        finding: 'Effects and skills',
+        source: basename(scripts.name),
+        inner: start,
+        size: source.length,
+        programs: variants,
+        keywords: 'script inspector ' + variants.map((s) => s.version + ' ' + s.source).join(' '),
+      },
+      { text: () => source, raw },
+    )
+  }
   for (const m of emitters
     .read()
     .toString('latin1')
