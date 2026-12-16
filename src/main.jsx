@@ -120,7 +120,7 @@ function Card({ finds, a, open, saved, toggle, playing, play }) {
       </div>
       {level && <span className={'tag ' + a.rank.split(' ')[0]}>{rank(a)}</span>}
       <div className="caption">
-        <h3 title={a.name}>{a.name}</h3>
+        <h3 title={a.material?.name ?? a.name}>{a.material?.name ?? a.name}</h3>
         <div className="meta">
           {level ? (
             <>
@@ -143,7 +143,7 @@ function Card({ finds, a, open, saved, toggle, playing, play }) {
             <span title={a.path}>{a.path}</span>
           ) : (
             <>
-              <span>{finds ? a.finding : a.category || a.group}</span>
+              <span>{a.material ? a.name : finds ? a.finding : a.category || a.group}</span>
               <i />
               <span>
                 {a.scene
@@ -594,6 +594,8 @@ function App({ info, list }) {
       {selected && (
         <Detail
           a={selected}
+          list={list}
+          placeModel={(id, pending) => select({ ...list[id], pending })}
           openScript={(skill) => {
             select(null)
             change('Scripts', skill)

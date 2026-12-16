@@ -1,6 +1,6 @@
 import { basename, extname } from 'node:path'
 import { openDisc } from './disc.js'
-import { archive, cursor, textures, textureImage, levelImage, miniature, meshes } from './images.js'
+import { archive, cursor, textures, textureImage, levelImage, miniature, meshes, meshView } from './images.js'
 import { recordIndex } from './records.js'
 import { discover } from './finds.js'
 import { clips } from './clips.js'
@@ -198,10 +198,15 @@ export function catalog(path) {
         )
       }
       for (const m of meshes(f)) {
+        const { details, mesh } = meshView(
+          m,
+          list.find((a) => a.path === f.name && a.recordId === m.material.texture),
+        )
         add(
           f,
           'Models',
           {
+            ...details,
             name: pack + ' · ' + m.id,
             category: pack,
             recordId: m.id,
@@ -210,7 +215,7 @@ export function catalog(path) {
             vertices: m.vertices.length,
             faces: m.triangles.length,
           },
-          { mesh: () => JSON.stringify({ v: m.vertices, t: m.triangles }), raw: () => m.raw },
+          { mesh, raw: () => m.raw },
         )
       }
     }

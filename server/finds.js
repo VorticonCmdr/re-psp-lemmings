@@ -1,7 +1,7 @@
 import { programs } from '../shared/utility.js'
 import { recordIndex, records } from './records.js'
 import { basename } from 'node:path'
-import { archive, textures, textureImage, meshes, batteryImage } from './images.js'
+import { archive, textures, textureImage, meshes, meshView, batteryImage } from './images.js'
 import { clips } from './clips.js'
 import { regions, scenes } from './scenes.js'
 import { hash, sharePackages } from './share.js'
@@ -281,6 +281,8 @@ export function discover({ files, info, list, add, language, metadata }) {
       for (const m of geo) {
         const key = meshKey(m)
         if (!models.has(key)) {
+          const image = tex.find((t) => t.id === m.material.texture)
+          const { details, mesh } = meshView(m, image && images.get(identity(image)))
           models.set(
             key,
             add(
@@ -289,6 +291,7 @@ export function discover({ files, info, list, add, language, metadata }) {
               {
                 ...common,
                 shared: [],
+                ...details,
                 name: 'Shared mesh · ' + m.id,
                 format: 'XInterleavedGeoSet',
                 source: pack,
@@ -298,7 +301,7 @@ export function discover({ files, info, list, add, language, metadata }) {
                 inner: b.at + m.raw.byteOffset - b.read().byteOffset,
                 note: 'Distinct vertex and triangle data from the shared ' + pack + ' bundle.',
               },
-              { raw: () => m.raw, mesh: () => JSON.stringify({ v: m.vertices, t: m.triangles }) },
+              { raw: () => m.raw, mesh },
             ),
           )
         }

@@ -27,7 +27,8 @@ Open the Network URL printed by Vite on a trusted LAN. Devices with access can r
 - Open an item and use the arrow keys to move through results. Escape closes the viewer.
 - Double-click a map or graphic to zoom, then drag to pan. Objects marks entrance, exit and trap coordinates. STE preview switches to the game's miniature, which can have a different crop from the terrain.
 - Clips plays individual paper animation tracks. Pause to step through frames. Separate prop tracks and overlapping sprite layers can differ from the final game rendering.
-- Models shows local mesh geometry as rotatable wireframes. It does not reconstruct the complete game scene, lighting or materials.
+- **Models** renders the original image textures and vertex colors. Drag to orbit, compare surface modes, inspect the linked texture or place a model on a level.
+- In **Levels**, toggle original art, materials, hazards and camera metadata. Add clips and models, then export a scene PNG or layout JSON. See [meshes and level layers](RENDERING.md) for the controls, evidence and reconstruction limits.
 - Data includes language tables, configuration, scripts, bundle types and string tables. Files includes 214 ISO files and 217 ZIP members, including duplicate data and software components. Open a file to page through its bytes. ZIP offsets refer to local ZIP headers on the disc.
 - The separate team040 map and editor sheet are in Graphics under Terrain. The 19 sections in global.laf are exact copies of files already present elsewhere on the disc.
 
@@ -59,6 +60,6 @@ See [Language, compiler and version evidence](TOOLCHAIN.md) for the C++ game cod
 
 Run `npm run audit` with the helper installed to verify disc gaps, archive inventories, terrain padding, sound-bank coverage, and the executable comparison.
 
-Run `npm test` with the original disc present. The suite reads the inventory, checks map and graphic decoding, validates animation links and mesh indices, and tests all audio and movie conversions. It checks stream timings with ffprobe. It does not compare the reconstructed scenes frame by frame with PSP hardware.
+Run `npm test` with the original disc present. The suite reads the inventory, checks map and graphic decoding, validates level objects and animation links, renders every mesh, and tests all audio and movie conversions. It checks stream timings with ffprobe. It does not compare the reconstructed scenes frame by frame with PSP hardware.
 
 For the browser smoke test, run `npm run check -- http://localhost:5177/` with the live Vite URL and Google Chrome installed. Music is decoded to stereo PCM WAV for listening and export. The original ATRAC files remain available. Silent PMF files have no separate private audio stream on this disc.

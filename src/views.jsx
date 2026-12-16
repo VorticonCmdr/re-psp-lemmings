@@ -15,6 +15,9 @@ import {
   AudioLines,
 } from 'lucide-react'
 import { Timeline, Regions, RecordBrowser } from './inspect'
+import { LevelScene } from './level-scene'
+import { Mesh } from './model.jsx'
+export { Mesh }
 import { Clip } from './clip'
 import { url, stamp, bytes, rank, isAudio } from './util'
 
@@ -93,70 +96,6 @@ export function AudioPlayer({ a, player, setPlaying, auto }) {
     </div>
   )
 }
-export function Mesh({ asset: a, large }) {
-  const ref = useRef(),
-    image = useRef(),
-    drag = useRef()
-  const source = useData(a, 'mesh')
-  const [rot, setRot] = useState([-0.34, 0.22])
-  useEffect(() => {
-    if (!source) return
-    const { v, t } = JSON.parse(source)
-    const el = ref.current,
-      g = el.getContext('2d')
-    const bounds = [0, 1, 2].map((i) => {
-      const values = v.map((p) => p[i])
-      return [Math.min(...values), Math.max(...values)]
-    })
-    const center = bounds.map(([lo, hi]) => (lo + hi) / 2)
-    const [u, w] = rot
-    const projection = v.map((p) => {
-      const [x, y, z] = p.map((val, i) => val - center[i])
-      return [
-        x * Math.cos(u) + z * Math.sin(u),
-        -y * Math.cos(w) + (z * Math.cos(u) - x * Math.sin(u)) * Math.sin(w),
-      ]
-    })
-    const zoom =
-      0.43 /
-      Math.max(
-        0.00001,
-        ...projection.map(([x, y]) => Math.max(Math.abs(x) / el.width, Math.abs(y) / el.height)),
-      )
-    g.clearRect(0, 0, el.width, el.height)
-    g.lineWidth = large ? 1 : 1.6
-    g.strokeStyle = '#9cf8bdba'
-    g.beginPath()
-    for (const tri of t) {
-      tri.forEach((id, j) => {
-        const [x, y] = projection[id]
-        g[j ? 'lineTo' : 'moveTo'](el.width / 2 + x * zoom, el.height / 2 + y * zoom)
-      })
-      g.closePath()
-    }
-    g.stroke()
-  }, [source, rot])
-  return (
-    <canvas
-      ref={ref}
-      width={large ? 1600 : 680}
-      height={large ? 780 : 330}
-      onPointerDown={(e) => {
-        if (large) {
-          drag.current = [e.clientX, e.clientY, ...rot]
-          e.currentTarget.setPointerCapture(e.pointerId)
-        }
-      }}
-      onPointerUp={() => (drag.current = null)}
-      onPointerMove={(e) => {
-        if (drag.current && e.buttons) {
-          const [x, y, u, w] = drag.current
-          setRot([u + (e.clientX - x) * 0.01, w + (e.clientY - y) * 0.01])
-        }
-      }}
-    />
-  )
-}
 function Palette({ a }) {
   const data = useData(a, 'palette')
   const [pick, set] = useState(0)
@@ -182,7 +121,7 @@ function Palette({ a }) {
     </details>
   )
 }
-function ImageViewer({ a }) {
+function ImageViewer({ a, list }) {
   const [scale, zoom] = useState(1),
     [pins, show] = useState(false),
     [channel, setChannel] = useState('image'),
@@ -190,6 +129,7 @@ function ImageViewer({ a }) {
     [mini, setMini] = useState(false),
     [size, setSize] = useState(null)
   const ref = useRef(),
+    host = useRef(),
     image = useRef(),
     drag = useRef()
   const level = a.group === 'Levels'
@@ -224,8 +164,12 @@ function ImageViewer({ a }) {
         onPointerUp={() => (drag.current = null)}
       >
         <div
+          ref={host}
           className={'artwork ' + (isSmall ? 'wide' : '')}
-          style={{ transform: 'translate(' + pos[0] + 'px,' + pos[1] + 'px) scale(' + scale + ')' }}
+          style={{
+            width: level && size ? 'min(97%, ' + (96 * size[0]) / size[1] + 'cqh)' : undefined,
+            transform: 'translate(' + pos[0] + 'px,' + pos[1] + 'px) scale(' + scale + ')',
+          }}
         >
           <img
             ref={image}
@@ -284,6 +228,7 @@ function ImageViewer({ a }) {
             <button
               className={'control ' + (pins && !mini ? 'chosen' : '')}
               onClick={() => {
+                if (mini) setSize(null)
                 show(mini || !pins)
                 setMini(false)
               }}
@@ -295,6 +240,7 @@ function ImageViewer({ a }) {
               className={'control ' + (mini ? 'chosen' : '')}
               title="Original STE preview"
               onClick={() => {
+                setSize(null)
                 setMini(!mini)
                 reset()
               }}
@@ -305,6 +251,7 @@ function ImageViewer({ a }) {
         )}
         <span>{size?.join(' × ')}</span>
       </div>
+      {level && <LevelScene level={a} {...{ list, host, image, size, scale }} hidden={mini} />}
       {channel !== 'image' && (
         <p>
           {channel === 'rgb'
@@ -428,7 +375,19 @@ function LevelInfo({ a }) {
     </>
   )
 }
-export function Detail({ a, close, saved, toggle, index, total, next, related, openScript }) {
+export function Detail({
+  a,
+  list,
+  placeModel,
+  close,
+  saved,
+  toggle,
+  index,
+  total,
+  next,
+  related,
+  openScript,
+}) {
   const level = a.group === 'Levels',
     hasImage = level || a.group === 'Graphics' || a.format === 'STE'
   const downloadable = hasImage
@@ -499,7 +458,7 @@ export function Detail({ a, close, saved, toggle, index, total, next, related, o
             )}
           </div>
         )}
-        {hasImage && <ImageViewer a={a} />}
+        {hasImage && <ImageViewer a={a} list={list} />}
         {level && (
           <>
             <button className="control primary" onClick={() => openScript('digger/' + a.code)}>
@@ -513,14 +472,7 @@ export function Detail({ a, close, saved, toggle, index, total, next, related, o
           <video controls playsInline src={url(a, 'movie')} poster={url(a, 'poster')} />
         )}
         {a.group === 'Models' && (
-          <>
-            <div className="stage">
-              <Mesh large asset={a} />
-            </div>
-            <p>
-              Drag to rotate · {a.vertices} vertices · {a.faces} triangles · Local geometry
-            </p>
-          </>
+          <Mesh asset={a} large related={related} list={list} placeModel={placeModel} />
         )}
         {isAudio(a) && (
           <>

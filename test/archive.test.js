@@ -1,5 +1,7 @@
 import { decodeTerrain, solidAt, surface, materialAt } from '../shared/terrain.js'
 import { replay, editProgram, UtilityInterpreter } from '../shared/utility.js'
+import { objectsFor } from '../shared/objects.js'
+import { renderModel } from '../src/model.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog } from '../server/catalog.js'
@@ -74,6 +76,63 @@ test('Animation references, channel lengths and mesh indices', () => {
     assert.ok(t.length && t.every((face) => face.every((i) => i >= 0 && i < v.length)))
     assert.ok(v.every((p) => p.every(Number.isFinite)))
   }
+})
+test('Every mesh resolves a surface and renders visible pixels', async () => {
+  let pixels
+  const canvas = {
+    width: 156,
+    height: 100,
+    getContext: () => ({
+      createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData: ({ data }) => (pixels = data),
+    }),
+  }
+  let textured = 0
+  for (const a of group('Models')) {
+    const geo = JSON.parse(handlers[a.id].mesh())
+    const m = a.material
+    assert.ok(m.name && m.shapeId && m.shader, a.name)
+    assert.equal(geo.colors.length, a.vertices)
+    assert.ok(geo.colors.every((c) => c.length === 4 && c.every((n) => n >= 0 && n <= 255)))
+    if (a.primitive === 'Triangle list') assert.ok(a.faces <= a.vertices / 3)
+    if (m.texture) {
+      textured++
+      assert.equal(list[m.image].format, 'XImage')
+      assert.equal(geo.uv.length, a.vertices)
+      assert.ok(geo.uv.every((pair) => pair.length === 2 && pair.every(Number.isFinite)))
+      const { info, data } = await handlers[m.image]
+        .image()
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true })
+      geo.tex = { data, width: info.width, height: info.height }
+    } else assert.equal(geo.uv.length, 0)
+    renderModel(canvas, geo, { yaw: -0.32, pitch: 0.18 })
+    assert.ok(
+      pixels.some((c, i) => i % 4 === 3 && c > 0),
+      a.name,
+    )
+  }
+  assert.equal(textured, info.sharing ? 143 : 140)
+})
+test('Level objects link to clips or liquid areas and retain their original bounds', () => {
+  const all = group('Levels').flatMap(objectsFor)
+  assert.equal(all.filter((o) => o.kind === 'EntrancePoint').length, 178)
+  assert.equal(all.filter((o) => o.kind === 'ExitPoint').length, 160)
+  assert.equal(all.filter((o) => o.kind === 'Trap').length, 250)
+  assert.equal(all.filter((o) => !o.clip).length, 117)
+  const names = new Set(group('Clips').map((a) => a.name))
+  for (const o of all) {
+    assert.ok(Number.isFinite(o.x) && Number.isFinite(o.y))
+    if (o.clip) assert.ok(names.has(o.clip), o.clip)
+    else assert.ok([13, 14].includes(o.type))
+    if (o.kind === 'EntrancePoint') continue
+    const [l, t, r, b] = o.bounds
+    assert.ok(l <= r && t <= b)
+    if (o.type === 10) assert.ok(r < o.x)
+    if (o.type === 15) assert.ok(l > o.x)
+  }
+  assert.deepEqual(all.find((o) => !o.clip).bounds, [170, 453, 1577, 511])
 })
 test('All text and language tables', () => {
   for (const a of group('Data')) {

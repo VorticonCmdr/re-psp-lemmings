@@ -1484,3 +1484,23 @@ nav {
   display: inline;
   color: var(--green);
 }
+.modelStage {
+  background: radial-gradient(ellipse at 50% 35%, #303540, #12131c 80%);
+}
+.modelTools input {
+  width: clamp(90px, 18%, 180px);
+}
+.modelInfo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.modelInfo strong {
+  font: 500 14px var(--mono);
+  overflow-wrap: anywhere;
+}
+.modelInfo > div {
+  min-width: 0;
+}

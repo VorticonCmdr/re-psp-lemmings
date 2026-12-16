@@ -108,36 +108,103 @@ export function miniature(data) {
   return rgba(pixels, w, h)
 }
 
+// A shape owns the shader reference and the geometry reference. The one
+// skinned flag has a bone list before the otherwise identical shape fields.
+function bindings({ types, chunks, base, strings }) {
+  const result = new Map()
+  const record = (id) => chunks[id - base]
+  for (let i = 0; i < chunks.length; i++) {
+    const shapeId = i + base,
+      type = types[shapeId - 1]
+    if (type !== 'XShape' && type !== 'XSkinShape') continue
+    const r = cursor(chunks[i], 7)
+    if (type === 'XSkinShape') for (let n = r.next(); n > 0; n--) r.next()
+    r.offset += 4
+    const shader = r.next(),
+      geometry = r.next()
+    if (types[geometry - 1] !== 'XInterleavedGeoSet') continue
+    if (types[shader - 1] !== 'XSimpleShader') throw Error('Missing mesh shader')
+    r.offset += 25
+    const name = strings[r.next()]
+    const sr = cursor(record(shader), 7)
+    const layers = sr.next()
+    if (layers > 1) throw Error('Unexpected mesh layers')
+    const map = layers ? sr.next() : null
+    for (let n = sr.next(); n > 0; n--) sr.next()
+    sr.offset += 4
+    const shaderName = strings[sr.next()]
+    const texture = map ? cursor(record(map), 27).next() : null
+    if (map && (types[map - 1] !== 'XOglTextureMap' || types[texture - 1] !== 'XImage'))
+      throw Error('Bad mesh texture')
+    result.set(geometry, { shapeId, name, shader, shaderName, map, texture, skinned: type === 'XSkinShape' })
+  }
+  return result
+}
+
 export function meshes(file) {
-  const { chunks, types, base } = archive(file.read())
+  const bundle = archive(file.read())
+  const { chunks, types, base } = bundle
+  const materials = bindings(bundle)
   const out = []
   chunks.forEach((b, i) => {
-    if (types[i + base - 1] !== 'XInterleavedGeoSet') return
+    const id = i + base
+    if (types[id - 1] !== 'XInterleavedGeoSet') return
     const count = b.readUInt32LE(31),
       r = cursor(b, 35)
     const length = r.next(),
       tail = r.offset + length
     const stride = b[tail + 20],
-      pos = b[tail + 24]
-    const strip = b.readUInt32LE(tail + 29) === 1
-    if (count * stride !== length) throw Error('Unknown geometry layout')
-    const vertices = Array.from({ length: count }, (_, j) => {
-      const start = r.offset + j * stride + pos
-      return [0, 1, 2].map((axis) =>
-        b[7] === 1
-          ? b.readFloatLE(start + axis * 4)
-          : (b.readInt16LE(start + axis * 2) * b.readFloatLE(tail + 4 + axis * 4)) / 32767,
+      pos = b[tail + 24],
+      color = b[tail + 22],
+      material = materials.get(id)
+    if (!material || count * stride !== length || !!material.texture !== !!b[19])
+      throw Error('Unknown geometry layout in ' + file.name + ' #' + id)
+    const vertices = [],
+      colors = [],
+      uv = []
+    for (let j = 0; j < count; j++) {
+      const at = r.offset + j * stride
+      vertices.push(
+        [0, 1, 2].map((axis) =>
+          b[7] === 1
+            ? b.readFloatLE(at + pos + axis * 4)
+            : (b.readInt16LE(at + pos + axis * 2) * b.readFloatLE(tail + 4 + axis * 4)) / 32767,
+        ),
       )
-    })
+      if (material.texture) {
+        const p = at + b[tail + 21]
+        uv.push([b.readFloatLE(p), b.readFloatLE(p + 4)])
+      }
+      if (b[15] === 3) {
+        const v = b.readUInt16LE(at + color)
+        colors.push([0, 4, 8, 12].map((shift) => ((v >> shift) & 15) * 17))
+      } else if (b[15] === 1) colors.push([...b.subarray(at + color, at + color + 4)])
+      else if (b[15] === 4) colors.push([255, 255, 255, 255])
+      else throw Error('Unknown mesh color')
+    }
     const triangles = []
+    const strip = b[27] === 1
+    if (!strip && b.readUInt32LE(tail + 29) * 3 !== count) throw Error('Unexpected triangle count')
     for (let n = 2; n < count; n += strip ? 1 : 3) {
       const ids = strip && n % 2 ? [n - 1, n - 2, n] : [n - 2, n - 1, n]
       const [a, c, d] = ids.map((idx) => vertices[idx].join())
       if (a !== c && a !== d && c !== d) triangles.push(ids)
     }
-    out.push({ raw: b, id: i + base, vertices, triangles })
+    out.push({ raw: b, id, vertices, triangles, material, colors, uv, strip })
   })
   return out
+}
+
+export function meshView(m, image) {
+  if (m.material.texture && !image) throw Error('Unresolved XImage ' + m.material.texture)
+  return {
+    details: {
+      material: { ...m.material, image: image?.id, source: image?.source },
+      keywords: [m.material.name, m.material.shaderName, image?.source].join(' '),
+      primitive: m.strip ? 'Triangle strip' : 'Triangle list',
+    },
+    mesh: () => JSON.stringify({ v: m.vertices, t: m.triangles, colors: m.colors, uv: m.uv }),
+  }
 }
 
 // PSP tiles are 16 bytes wide and eight rows high. A direct RGBA tile
