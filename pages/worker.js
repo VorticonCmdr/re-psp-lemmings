@@ -1,3 +1,4 @@
+import { prepareSharing } from './share.js'
 import { Buffer } from 'buffer'
 import { catalog } from '../server/catalog.js'
 import { renderer, mime, rawName } from '../server/responses.js'
@@ -36,6 +37,7 @@ async function serve({ id, kind, start }) {
 self.onmessage = async ({ data, ports }) => {
   if (data.file) {
     try {
+      await prepareSharing()
       const { list, info, handlers } = catalog(data.file)
       assets = list
       render = renderer(handlers)

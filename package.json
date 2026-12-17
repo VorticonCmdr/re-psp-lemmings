@@ -14,7 +14,8 @@
     "audit": "node scripts/audit.mjs",
     "interpret": "node scripts/interpret.mjs",
     "toolchain": "node scripts/toolchain.mjs",
-    "check:pages": "node check.mjs --pages"
+    "check:pages": "node check.mjs --pages",
+    "setup:share:wasm": "node scripts/build-share.mjs --wasm"
   },
   "dependencies": {
     "@ffmpeg/core": "0.12.10",

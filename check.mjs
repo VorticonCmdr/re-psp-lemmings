@@ -31,13 +31,11 @@ try {
   }
   await page.goto(base, { waitUntil: 'networkidle' })
   if (pages) {
-    await page
-      .locator('.discPicker input')
-      .setInputFiles({
-        name: 'invalid.iso',
-        mimeType: 'application/octet-stream',
-        buffer: Buffer.alloc(40000),
-      })
+    await page.locator('.discPicker input').setInputFiles({
+      name: 'invalid.iso',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.alloc(40000),
+    })
     await page.getByRole('alert').waitFor()
     await openDisc()
     await page.waitForFunction(() => document.querySelector('img[src*=__disc]')?.naturalWidth > 0)
@@ -101,8 +99,28 @@ try {
   await page.locator('.characters button').nth(1).click()
   assert.match(await page.locator('.regions p').innerText(), /Glyph 2 /)
   await close()
-  if (await page.locator('option[value="Game Sharing"]').count()) {
+  const sharing = await page.locator('option[value="Game Sharing"]').count()
+  if (pages) assert.equal(sharing, 1, 'The Pages build must decode Game Sharing')
+  if (sharing) {
     await choose('Game Sharing')
+    assert.equal(await page.locator('button.open').count(), 12)
+    for (const [i, code] of ['fun004', 'fun017', 'team025'].entries()) {
+      await click('button[aria-label="Inspect Game Sharing ' + (i + 1) + ' · ' + code + '"]')
+      await page.getByText('32 matching sounds', { exact: false }).first().waitFor()
+      await click('summary:has-text("Object index")')
+      await page.waitForSelector('.record select')
+      await close()
+    }
+    await click('button[aria-label="Inspect Game Sharing logo"]')
+    const [logo] = await Promise.all([
+      page.waitForEvent('download'),
+      click('dialog a[download][href$="/raw"]'),
+    ])
+    assert.equal((await readFile(await logo.path())).length, 65572)
+    await close()
+    await click('button[aria-label="Inspect MainGame · loader / Load"]')
+    await page.waitForSelector('.timeline circle')
+    await close()
     await click('button[aria-label="Inspect Game Sharing · English"]')
     await page.getByText("Mary Poppins' land", { exact: false }).first().waitFor()
     await close()
@@ -359,6 +377,7 @@ try {
   await page.waitForSelector('.worldTerrain[data-ready]')
   const scenes = page.getByLabel('3D scene', { exact: true })
   assert.equal(await scenes.inputValue(), 'Roman')
+  if (sharing) assert.equal(await scenes.locator('option[value=Loader]').count(), 1)
   assert.equal(await page.getByLabel('Terrain overlay').inputValue(), 'fun009')
   await button('Free orbit')
   assert.equal(await page.locator('.worldTerrain').count(), 0)

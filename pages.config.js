@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 
 const local = (name) => fileURLToPath(new URL('./pages/' + name + '.js', import.meta.url))
 // The static build uses the same catalog and format parsers as the Node server.
-// Only the I/O, native codecs and optional Game Sharing helper differ.
+// Use browser I/O, codecs and the WebAssembly Game Sharing reader.
 export default defineConfig({
   base: '/re-psp-lemmings/',
   publicDir: 'pages/static',

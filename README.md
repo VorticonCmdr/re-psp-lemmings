@@ -12,7 +12,9 @@ Explore the European PSP release of *Lemmings* (2006, **UCES-00109**) from your 
 
 **The ISO stays on your device.** A worker reads the selected file in memory. A service worker routes asset requests back to that tab. Reloading asks you to select the file again. Neither the repository nor the deployment includes the ISO or extracted game assets. The header mascot and pixel landscape are original interface illustrations.
 
-The browser downloads the media decoder on demand (about 31 MiB for music and movie support). For the 12 additional Game Sharing findings, use the local setup with the native helper below. The three original DAT files remain accessible under **Files** in the browser.
+Choose [**Finds**](https://www.decompile.tools/re-psp-lemmings/#finds) and set **All findings → Game Sharing** to see all 12 entries. Open any of the three inventories to inspect its embedded resources and jump to the matching level. The remaining entries include four textures, three meshes, the loader animation and the shared English text comparison. Try [**Scenes → Loader**](https://www.decompile.tools/re-psp-lemmings/#scenes/Loader) to see the animated loading bar.
+
+The browser loads a 48 KiB WebAssembly reader when you open the disc. It checks the three Game Sharing DAT files against known SHA-256 values before decoding the embedded resources. No PSP program runs. The separate media decoder downloads on demand (about 31 MiB for music and movie support).
 
 ## Run
 
@@ -32,15 +34,19 @@ Open the Network URL printed by Vite on a trusted LAN. Devices with access can r
 
 ## GitHub Pages build
 
-The [deployment workflow](.github/workflows/pages.yml) publishes only `dist-pages/` on pushes to `main`. This build needs neither a game disc nor native FFmpeg. To reproduce it locally, run the following from the repository root.
+The [deployment workflow](.github/workflows/pages.yml) publishes only `dist-pages/` on pushes to `main`. The build uses Node, Git, tar and Zig 0.14.1. It runs without a disc or native FFmpeg. The example installs Zig into the ignored `.local/` directory. Skip the pip command if Zig 0.14.1 is already on your PATH.
 
 ```sh
 npm ci
+python3 -m pip install --only-binary=:all: --no-deps --target .local/wasm-toolchain ziglang==0.14.1
+npm run setup:share:wasm
 npm run build:pages
 npm run preview:pages -- --host 127.0.0.1 --port 4187
 ```
 
 Open [the static preview](http://127.0.0.1:4187/re-psp-lemmings/). The service worker requires HTTPS or a loopback address. For a fork, set the project path in [pages.config.js](pages.config.js) and select **GitHub Actions** as the Pages source.
+
+The WebAssembly and native readers use the same [C++ adapter](scripts/share-reader.cpp), pinned pspdecrypt revision and [package parser](server/share-packages.js). To build from a local checkout, use `npm run setup:share:wasm -- /path/to/pspdecrypt`. The **Game Sharing reader source** download on the opening screen includes the adapter, upstream source files, license and build script. To rebuild the module from that archive, unpack it and run `node build-share-wasm.mjs` inside `share-reader/` with Zig 0.14.1 on PATH.
 
 The static build uses [@ffmpeg/core 0.12.10](https://www.npmjs.com/package/@ffmpeg/core/v/0.12.10) ([GPL-2.0-or-later](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), [source and build instructions](https://github.com/ffmpegwasm/ffmpeg.wasm)) for browser media conversion.
 
@@ -72,7 +78,7 @@ Run all eight skills against shared terrain, inspect individual actors, step thr
 
 ## Scene explorer
 
-Open **Scenes** in a WebGL 2 browser, or use **View 3D background** from any of the 156 cataloged levels. Try `#scenes/Crystal` for moving water and fog, `#scenes/Roman/fun009` for a level composite, `#scenes/Permanent` for the skinned flag, or `#scenes/Loader` for the optional Game Sharing loading bar.
+Open **Scenes** in a WebGL 2 browser, or use **View 3D background** from any of the 156 cataloged levels. Try `#scenes/Crystal` for moving water and fog, `#scenes/Roman/fun009` for a level composite, `#scenes/Permanent` for the skinned flag, or `#scenes/Loader` for the Game Sharing loading bar.
 
 Choose **INTRO** to follow the recorded camera and target, or **Free orbit** to look behind the scenery. Click an object or select an animated node, then expand its keys to seek. **Solo** isolates a branch and **Frame** moves the camera to it. **Show all** restores hidden nodes. Use **Graph JSON** for the source hierarchy, transforms, bindings and tracks. See [scene reconstruction](RENDERING.md#scene-reconstruction) for the evidence and limits.
 
@@ -104,7 +110,7 @@ See [Language, compiler and version evidence](TOOLCHAIN.md) for the C++ game cod
 
 Run `npm run audit` with the helper installed to verify disc gaps, archive inventories, terrain padding, sound-bank coverage, and the executable comparison.
 
-Run `npm test` with the original disc present. The suite reads the inventory, checks map and graphic decoding, validates level objects and animation links, renders every mesh, and tests all audio and movie conversions. It checks stream timings with ffprobe. It does not compare the reconstructed scenes frame by frame with PSP hardware.
+Run `npm test` with the original disc present. With both readers built, it compares all three decoded payloads byte for byte. The suite reads the inventory, checks map and graphic decoding, validates level objects and animation links, renders every mesh, and tests all audio and movie conversions. It checks stream timings with ffprobe. It does not compare the reconstructed scenes frame by frame with PSP hardware.
 
 With Google Chrome installed, run `npm run check -- http://localhost:5177/` using the live Vite URL. For the static build, start the Pages preview above and run `npm run check:pages` in another terminal. It opens `game/Lemmings.ISO` through the file picker, verifies that the service worker handles disc reads, then exercises the same viewer and lab controls.
 

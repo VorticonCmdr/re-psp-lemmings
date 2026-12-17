@@ -508,7 +508,9 @@ function App({ info, list }) {
                   <p>
                     {info.sharing
                       ? 'Explore Game Sharing variants, unlisted files and newly decoded records.'
-                      : 'Run npm run setup:share and restart Vite to include Game Sharing.'}{' '}
+                      : import.meta.env.MODE === 'pages'
+                        ? 'Game Sharing is unavailable. Reload to retry with an unmodified European ISO.'
+                        : 'Run npm run setup:share and restart Vite to include Game Sharing.'}{' '}
                     Missing filename references suggest possible unused content. Runtime use is unverified.
                   </p>
                 </div>

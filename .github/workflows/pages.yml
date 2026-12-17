@@ -24,6 +24,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Build Game Sharing reader
+        run: |
+          python3 -m pip install --only-binary=:all: --no-deps --target .local/wasm-toolchain ziglang==0.14.1
+          npm run setup:share:wasm
       - run: npm run build:pages
       - uses: actions/upload-pages-artifact@v5
         with:

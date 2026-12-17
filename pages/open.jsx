@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react'
-import { Disc3, FolderOpen, LoaderCircle, ShieldCheck, ArrowUpRight } from 'lucide-react'
+import { Disc3, Download, FolderOpen, LoaderCircle, ShieldCheck, ArrowUpRight } from 'lucide-react'
 import { Banner, Logo } from '../src/art'
+import readerSource from '../.local/share-reader-source.tar.gz?url'
 import './open.css'
 
 const repo = 'https://github.com/VorticonCmdr/re-psp-lemmings'
@@ -141,6 +142,9 @@ export default function Open({ ready }) {
           </a>
           <a href={repo + '/blob/main/AUDIT.md'}>
             Disc research <ArrowUpRight />
+          </a>
+          <a href={readerSource} download="share-reader-source.tar.gz">
+            Game Sharing reader source (GPL) <Download />
           </a>
         </div>
       </main>
